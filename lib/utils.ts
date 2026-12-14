@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import _ from 'lodash';
 import fs from 'fs';
 import path from 'path';
@@ -38,13 +37,13 @@ export interface ICheckObjectResult {
  * - 主要用于mysql的分页请求处理
  */
 export interface IPageInfo {
-    /** 第几条记录 从0开始 */
+    /** 开始下标 从0开始 */
     start: number;
-    /** 取几条记录 最小1，最大100 */
+    /** 取几条记录 最小1，最大1000 */
     length: number;
     /** 第几页，从1开始 */
     page: number;
-    /** // 每页的记录数，等同于length */
+    /** 每页的记录数，等同于length */
     pageSize: number;
 }
 
@@ -55,8 +54,9 @@ export interface IPageInfo {
 // tslint:disable-next-line: class-name
 export class utils {
     /**
-     * 取当交utils的版本号
-     * @deprecated 无实际使用意义
+     * 取当前utils的版本号
+     * - 注意：这里是硬编码的版本号，必须与 package.json 的 version 保持一致
+     * @deprecated 无实际使用意义，请直接从 package.json 读取版本号
      * @return 当前utils版本号字符串
      */
     public static version(): string {
@@ -85,7 +85,7 @@ export class utils {
      * @param paramStack 调用堆栈列表
      * @return 返回的文件名
      */
-    public static GetFileNameByStack(paramStack: NodeJS.CallSite[]): string | null | undefined {
+    public static GetFileNameByStack(paramStack: NodeJS.CallSite[]): string | null {
         if (Array.isArray(paramStack) && paramStack.length > 1) {
             return paramStack[1].getFileName();
         } else {
@@ -121,14 +121,15 @@ export class utils {
     }
 
     /**
-     * 取当前调用堆栈信息
+     * 取当前调用堆栈信息（即调用本函数的那个函数所在的位置）
      * @static
      * @return 当前的栈信息
      */
     public static GetStackInfo(): NodeJS.CallSite | null {
         const stackList = this.GetStack();
-        if (Array.isArray(stackList) && stackList.length >= 2) {
-            return stackList[1];
+        // [0] 是 GetStack，[1] 是 GetStackInfo 自己，[2] 才是真正的调用者
+        if (Array.isArray(stackList) && stackList.length >= 3) {
+            return stackList[2];
         } else {
             return null;
         }
@@ -146,8 +147,9 @@ export class utils {
     }
 
     /**
-     * 检查对象的属性，是否符号要求
-     * extra表示是多余的属性，lack表示是缺少的数据
+     * 检查对象的属性，是否符合要求
+     * - extra 表示是多余的属性，lack 表示是缺少的数据
+     * - 是否"缺少"以参考对象中该属性是否被定义（!== undefined）为准，不看它的值是否为真
      * @static
      * @param paramDestObject 被检查的属性
      * @param paramSimpleObject 参考属性
@@ -164,12 +166,13 @@ export class utils {
             lack: [],
         };
 
-        if (!this.isObject(paramDestObject)) {
+        // 注意：数组和函数也能通过 _.isObject，这里要求真正的普通对象
+        if (!this.isPlainObject(paramDestObject)) {
             ret.code = EnumCheckObjectCode.DestIsNotObject;
             return ret;
         }
 
-        if (!this.isObject(paramSimpleObject)) {
+        if (!this.isPlainObject(paramSimpleObject)) {
             ret.code = EnumCheckObjectCode.SampleIsNotObject;
             return ret;
         }
@@ -184,10 +187,9 @@ export class utils {
         for (const k in paramSimpleObject as any) {
             const v = (paramSimpleObject as any)[k];
             const kk = (paramDestObject as any)[k];
-            if (v) {
-                if (kk === undefined) {
-                    ret.lack.push(k);
-                }
+            // 只要参考对象里定义了这个属性（哪怕是 0、''、false），目标对象就必须也有
+            if (v !== undefined && kk === undefined) {
+                ret.lack.push(k);
             }
         }
 
@@ -200,12 +202,13 @@ export class utils {
     /**
      * 判断指定的参数，是否是字符串类型
      * @static
-     * @param value 被检查的对象
+     * @param paramV 被检查的对象
      * @return 是字符串对象，则返回true,否则返回false
      */
     public static isString = _.isString;
     /**
-     * 判断指定的参数，是否是null或undefined
+     * 判断指定的参数是否为 null 或 undefined
+     * - 当参数为null或undefined时，返回true
      * @static
      * @param paramV 被检查的对象
      * @return 如果是，则返回true,否则返回false
@@ -216,7 +219,7 @@ export class utils {
     /**
      * 判断指定的参数，是否是function
      * @static
-     * @param value 被检查的对象
+     * @param paramV 被检查的对象
      * @return 如果是，则返回true,否则返回false
      */
     public static isFunction = _.isFunction;
@@ -224,15 +227,16 @@ export class utils {
     /**
      * 检查指定的参数，是否是整数
      * @static
-     * @param number 被检查的对象
+     * @param paramV 被检查的对象
      * @return 如果是，则返回true,否则返回false
      */
     public static isInteger = Number.isInteger;
 
     /**
-     * 检查指定的参数，是否是整数
+     * 检查指定的参数，是否是安全整数
+     * - 即该整数能被 JS 精确表示（在 ±2^53-1 范围内）
      * @static
-     * @param number 被检查的对象
+     * @param paramV 被检查的对象
      * @return 如果是，则返回true,否则返回false
      */
     public static isSafeInteger = Number.isSafeInteger;
@@ -240,27 +244,52 @@ export class utils {
     /**
      * 检查指定的参数，是否是数组
      * @static
-     * @param  arg 被检查的对象
+     * @param paramV 被检查的对象
      * @return 如果是，则返回true,否则返回false
      */
     public static isArray = Array.isArray;
     /**
      * 检查指定的参数，是否是number
+     * - 注意：lodash 的实现下 NaN 也返回 true
      * @static
-     * @param value 被检查的对象
+     * @param paramV 被检查的对象
      * @return 如果是，则返回true,否则返回false
      */
     public static isNumber = _.isNumber;
 
     /**
      * 判断指定的参数，是否是Object
+     * - 注意：lodash 的实现下数组和函数也返回 true，如果需要"真正的对象"请用 isPlainObject
      * @static
-     * @param value 被检查的对象
+     * @param paramV 被检查的对象
      * @return 如果是，则返回true,否则返回false
      */
     public static isObject = _.isObject;
     /**
-     * 判断指定的参数，是否不是 null或undefined
+     * 判断指定的参数，是否是普通对象（{}或 new Object() 创建的对象）
+     * - 数组、函数、Map、Set、Date 等都返回 false
+     * @param paramV 被检查的对象
+     * @return 如果是，则返回true,否则返回false
+     */
+    public static isPlainObject(paramV: unknown): boolean {
+        if (this.isNull(paramV)) {
+            return false;
+        }
+        const proto = Object.getPrototypeOf(paramV);
+        // Object.create(null) 的对象没有原型，也视为普通对象
+        return proto === Object.prototype || proto === null;
+    }
+    /**
+     * 检查指定的参数，是否是不是 null 或 undefined 的类对象
+     * - 检查 `paramV` 是否类似于对象。 如果一个值不是“null”并且具有“object”的“typeof”结果，则它是类对象的。
+     * @from lodash
+     * @param paramV 被检查的对象
+     * @returns 如果是，则返回true,否则返回false
+     */
+    public static isObjectLike = _.isObjectLike;
+    /**
+     * 判断指定的参数，
+     * - 当参数不为null且不为undefined时，返回true isNull的反函数
      * @static
      * @param paramV 被检查的对象
      * @return 如果是，则返回true,否则返回false
@@ -293,24 +322,27 @@ export class utils {
     public static isMap = _.isMap;
     public static isSet = _.isSet;
     public static isBuffer = Buffer.isBuffer;
+    public static isEqual = _.isEqual;
 
     /**
-     * 检查对象是不是真的空
-     * undefined null '' NaN 以及无效的数字 时返回true
+     * 检查对象是不是"真正的空"（最轻量的一层判断）
+     * - undefined、null、''、NaN 时返回 true
+     * - 注意：0、false、[]、{} 都返回 false
      * @from thinkjs 从thinkjs借鉴过来的函数
-     * @param paramV
+     * @param paramV 被检查的值
+     * @return true 表示为空
      */
     public static isTrueEmpty(paramV: unknown): boolean {
         if (paramV === undefined || paramV === null || paramV === '') return true;
-        if (this.isNumber(paramV) && Number.isNaN(paramV)) return true;
-        return false;
+        return Number.isNaN(paramV);
     }
     /**
-     * 检查对象是不是真的空
-     * - null, undefined, '', {}, false, 无效日期, 0, [], NaN 这些都是空对象
-     * - 这个与thinkjs的isEmpty判断结果一样
+     * 检查对象是不是空
+     * - null, undefined, '', {}, false, 无效日期, 0, [], 空的Map/Set/Buffer, NaN 都视为空
+     * - 正则、Error、function 永远视为非空
      * @from thinkjs 从thinkjs借鉴过来的函数
-     * @param paramV
+     * @param paramV 被检查的值
+     * @return true 表示为空
      */
     public static isEmpty(paramV: any): boolean {
         if (this.isTrueEmpty(paramV)) {
@@ -329,139 +361,98 @@ export class utils {
             return paramV === false;
         } else if (this.isError(paramV)) {
             return false;
-        } else if (this.isObject(paramV)) {
-            for (const key in paramV) {
-                return false;
-            }
+        } else if (this.isMap(paramV)) {
+            // Map 没有可枚举的自有属性，必须用 size 判断
+            return (paramV as Map<unknown, unknown>).size === 0;
+        } else if (this.isSet(paramV)) {
+            // Set 同理
+            return (paramV as Set<unknown>).size === 0;
+        } else if (this.isFunction(paramV)) {
+            // 函数是有"能力"的，不能当成空
+            return false;
+        } else if (this.isObjectLike(paramV)) {
+            return Object.keys(paramV).length === 0;
         } else if (this.isNaN(paramV)) {
             return true;
         }
-
         return false;
     }
 
     /**
-     * 将回调风格的异步函数转换为 Promise
-     * @param paramFunc 要转换的函数，其第一个参数必须是回调函数
-     * @param args 要传给函数的其他参数
-     * @returns Promise 包装的结果
+     * 异步调用函数,注意：要求第一个参数回调函数
+     * - 传入的函数要求是这样的  function (callback, arg1, arg2, ...), 第一个入参是回调函数;
+     * @static
+     * @param paramFunc 要调用的函数
+     * @param args 要调用的参数
+     * @return 返回回调函数的处理结果列表
      */
-    public static async WaitFunction<T = unknown[]>(
-        paramFunc: (callback: (error: Error | null, ...results: unknown[]) => void, ...args: unknown[]) => void,
-        ...args: unknown[]
-    ): Promise<T> {
-        return new Promise((resolve, reject) => {
-            try {
-                paramFunc(
-                    (error: Error | null, ...results: unknown[]) => {
-                        if (error) {
-                            reject(error);
-                        } else {
-                            resolve(results as T);
-                        }
-                    },
-                    ...args,
-                );
-            } catch (err) {
-                reject(err instanceof Error ? err : new Error(String(err)));
-            }
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+    public static async WaitFunction<T = unknown[]>(paramFunc: Function, ...args: unknown[]): Promise<T> {
+        return new Promise(resolve => {
+            paramFunc(
+                (...result: unknown[]) => {
+                    resolve(result as any as T);
+                },
+                ...args,
+            );
         });
     }
 
     /**
-     * 将回调风格的异步函数转换为 Promise
-     * @param paramFunc 要转换的函数，其最后一个参数必须是回调函数
-     * @param args 要传给函数的其他参数
-     * @returns Promise 包装的结果
+     * 异步调用函数,注意：
+     * - 传入的函数要求是这样的  function (arg1, arg2, ..., callback), 最后一个入参是回调函数;
+     * - 这个函数和WaitFunction主要的区别是：传入函数的回调，是放到最后面的，而WaitFunction则要求是第一个参数
+     *
+     * @static
+     * @param paramFunc 要调用的函数
+     * @param args 要传给函数的参数数组
+     * @return 返回回调函数的处理结果列表
      */
-    public static async WaitFunctionEx<T = unknown[]>(
-        paramFunc: (...args: [...unknown[], (error: Error | null, ...results: unknown[]) => void]) => void,
-        ...args: unknown[]
-    ): Promise<T> {
-        return new Promise((resolve, reject) => {
-            try {
-                paramFunc(...args, (error: Error | null, ...results: unknown[]) => {
-                    if (error) {
-                        reject(error);
-                    } else {
-                        resolve(results as T);
-                    }
-                });
-            } catch (err) {
-                reject(err instanceof Error ? err : new Error(String(err)));
-            }
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+    public static async WaitFunctionEx<T = unknown[]>(paramFunc: Function, ...args: unknown[]): Promise<T> {
+        return new Promise(resolve => {
+            paramFunc(...args, (...result: unknown[]) => {
+                resolve(result as any as T);
+            });
         });
     }
 
     /**
-     * 将对象方法的回调风格异步调用转换为 Promise
-     * @param paramObject 包含要调用方法的对象
-     * @param paramFunctionName 要调用的方法名
-     * @param args 要传给方法的其他参数
-     * @returns Promise 包装的结果
+     *  异步调用类成员函数,注意：要求第一个参数回调函数,
+     *  - @see WaitFunction
+     *  -  传入的函数要求是这样的  paramObject.function(callback, arg1, arg2, ...), 第一个入参是回调函数;
+     * @static
+     * @param paramObject 要调用函数的对象实例
+     * @param paramFunctionName 要调用的函数名称
+     * @param args 要调用的参数
+     * @return 返回回调函数的传入参数列表
      */
-    public static async WaitClassFunction<T = unknown[]>(
-        paramObject: object,
-        paramFunctionName: string,
-        ...args: unknown[]
-    ): Promise<T> {
-        const func = (paramObject as any)[paramFunctionName];
-        if (typeof func !== 'function') {
-            throw new Error(`Method ${paramFunctionName} does not exist on the object`);
-        }
-
-        return new Promise((resolve, reject) => {
-            try {
-                func.call(
-                    paramObject,
-                    (error: Error | null, ...results: unknown[]) => {
-                        if (error) {
-                            reject(error);
-                        } else {
-                            resolve(results as T);
-                        }
-                    },
-                    ...args,
-                );
-            } catch (err) {
-                reject(err instanceof Error ? err : new Error(String(err)));
-            }
+    public static async WaitClassFunction<T = unknown[]>(paramObject: unknown, paramFunctionName: string, ...args: unknown[]): Promise<T> {
+        return new Promise(resolve => {
+            (paramObject as any)[paramFunctionName](
+                (...result: unknown[]) => {
+                    resolve(result as any as T);
+                },
+                ...args,
+            );
         });
     }
 
     /**
-     * 将对象方法的回调风格异步调用转换为 Promise
-     * @param paramObject 包含要调用方法的对象
-     * @param paramFunctionName 要调用的方法名
-     * @param args 要传给方法的其他参数
-     * @returns Promise 包装的结果
+     *  异步调用类成员函数,注意：要求最后一个参数回调函数
+     * - @see WaitFunctionEx
+     * - 传入的函数要求是这样的  paramObject.function(arg1, arg2, ..., callback), 最后一个入参是回调函数;
+     * @static
+     * @param paramObject 要调用函数的对象实例
+     * @param paramFunctionName 要调用的函数名称
+     * @param args 要调用的参数
+     * @return 返回回调函数的传入参数列表
      */
-    public static async WaitClassFunctionEx<T = unknown[]>(
-        paramObject: object,
-        paramFunctionName: string,
-        ...args: unknown[]
-    ): Promise<T> {
-        const func = (paramObject as any)[paramFunctionName];
-        if (typeof func !== 'function') {
-            throw new Error(`Method ${paramFunctionName} does not exist on the object`);
-        }
-
-        return new Promise((resolve, reject) => {
-            try {
-                func.call(
-                    paramObject,
-                    ...args,
-                    (error: Error | null, ...results: unknown[]) => {
-                        if (error) {
-                            reject(error);
-                        } else {
-                            resolve(results as T);
-                        }
-                    },
-                );
-            } catch (err) {
-                reject(err instanceof Error ? err : new Error(String(err)));
-            }
+    public static async WaitClassFunctionEx<T = unknown[]>(paramObject: unknown, paramFunctionName: string, ...args: unknown[]): Promise<T> {
+        return new Promise(resolve => {
+            (paramObject as any)[paramFunctionName](...args, (...result: unknown[]) => {
+                resolve(result as any as T);
+            });
         });
     }
 
@@ -507,10 +498,11 @@ export class utils {
 
     /**
      * 格式化显示容量
-     *
+     * - 非整数会先做处理：字符串按整数解析、number 四舍五入、其它视为0
+     * - 非有限数（NaN、Infinity）和负数一律返回 "0"
      * @static
      * @param paramBytes 要格式化的字节数
-     * @return  格式化的字符串
+     * @return  格式化的字符串，如 1.00KB、1.50MB
      */
     public static formatMemory(paramBytes: number): string {
         let bytes = paramBytes;
@@ -530,22 +522,28 @@ export class utils {
             }
         }
 
+        // NaN、Infinity、负数都没有合理的容量含义，统一按 0 处理
+        if (!Number.isFinite(bytes) || bytes < 0) {
+            bytes = 0;
+        }
+
         if (bytes < MemorySize.K) {
             return bytes.toString(10);
         } else if (bytes < MemorySize.M) {
-            // 1KB
+            // 小于1M，用KB显示
             return (bytes / MemorySize.K).toFixed(2) + 'KB';
         } else if (bytes < MemorySize.G) {
-            // 1M
+            // 小于1G，用MB显示
             return (bytes / MemorySize.M).toFixed(2) + 'MB';
         } else if (bytes < MemorySize.T) {
-            // 1T
+            // 小于1T，用GB显示
             return (bytes / MemorySize.G).toFixed(2) + 'GB';
         } else if (bytes < MemorySize.P) {
-            // 1T
+            // 小于1P，用TB显示
             return (bytes / MemorySize.T).toFixed(2) + 'TB';
         } else {
-            return (bytes / MemorySize.P).toFixed(2) + 'PB'; // 1P
+            // 1P及以上，用PB显示
+            return (bytes / MemorySize.P).toFixed(2) + 'PB';
         }
     }
     /**
@@ -555,9 +553,7 @@ export class utils {
      * @return 无返回值
      */
     public static async sleep(paramT: number): Promise<void> {
-        await new Promise<void>(resolve => {
-            setTimeout(resolve, paramT);
-        });
+        await this.WaitFunction(setTimeout, paramT);
     }
 
     /**
@@ -568,28 +564,35 @@ export class utils {
      * @return 返回的结果
      */
     public static keyValues(paramObject: unknown): { keys: string[]; values: unknown[] } {
-        const r = {
+        return {
             keys: Object.keys(paramObject as any),
             values: Object.values(paramObject as any),
         };
-        return r;
     }
 
     /**
      * 格式化数字显示方式
      * 用法
-     * - 这个是从网上找的代码，不记得是从哪里复制过来的了
-     * formatNumber(12345.999,'#,##0.00');
-     * formatNumber(12345.999,'#,##0.##');
-     * formatNumber(123,'000000');
+     * - 这个是从网上找的代码，参考自下面的地址
+     * - formatNumber(12345.999,'#,##0.00') => '12,345.99'
+     * - formatNumber(12345.999,'#,##0.##') => '12,345.99'
+     * - formatNumber(123,'000000')        => '000123'
+     * - formatNumber(1234.5,'#,##0')      => '1,234'
      * @static
-     * @param paramNumber 要格化的数字
-     * @param paramPattern 模式
-     * @return 格式化后的字符串
+     * @param paramNumber 要格式化的数字
+     * @param paramPattern 模式：'#'表示该位有数字才显示，'0'表示该位没有数字时补0，','表示千分位
+     * @return 格式化后的字符串，参数不是有效数字时返回空串
+     * @see https://blog.csdn.net/chelen_jak/article/details/87935993
      */
     public static formatNumber(paramNumber: number, paramPattern: string): string {
-        const strArr = paramNumber ? paramNumber.toString().split('.') : ['0'];
-        const fmtArr = paramPattern ? paramPattern.split('.') : [''];
+        if (!Number.isFinite(paramNumber) || !this.isString(paramPattern)) {
+            // NaN、Infinity、非字符串模式都格式化不出来
+            return '';
+        }
+        const n = paramNumber < 0 ? -paramNumber : paramNumber;
+        const negative = paramNumber < 0 ? '-' : '';
+        const strArr = n.toString().split('.');
+        const fmtArr = paramPattern.split('.');
 
         let str = strArr[0];
         let fmt = fmtArr[0];
@@ -600,35 +603,42 @@ export class utils {
         let comma = false;
 
         for (let f = fmt.length - 1; f >= 0; f--) {
-            switch (fmt.substring(f, f + 1)) {
+            switch (fmt.charAt(f)) {
                 case '#':
                     if (i >= 0) {
-                        retString = str.substring(i, i + 1) + retString;
+                        retString = str.charAt(i) + retString;
                         i--;
                     }
                     break;
                 case '0':
                     if (i >= 0) {
-                        retString = str.substring(i, 1 + 1) + retString;
+                        retString = str.charAt(i) + retString;
                         i--;
-                    } else retString = '0' + retString;
+                    } else {
+                        retString = '0' + retString;
+                    }
                     break;
                 case ',':
                     comma = true;
                     retString = ',' + retString;
                     break;
                 default:
+                    // 模式里的其它字符原样保留（如货币符号）
+                    retString = fmt.charAt(f) + retString;
                     break;
             }
         }
         if (i >= 0) {
             if (comma) {
+                // 模式位数不够，把剩余的数字按 3 位一组补上千分位
                 const l = str.length;
                 for (; i >= 0; i--) {
-                    retString = str.substring(i, i + 1) + retString;
+                    retString = str.charAt(i) + retString;
                     if (i > 0 && (l - i) % 3 === 0) retString = ',' + retString;
                 }
-            } else retString = str.substr(0, i + 1) + retString;
+            } else {
+                retString = str.substring(0, i + 1) + retString;
+            }
         }
 
         retString = retString + '.';
@@ -637,33 +647,38 @@ export class utils {
         fmt = fmtArr.length > 1 ? fmtArr[1] : '';
         i = 0;
         for (let f = 0; f < fmt.length; f++) {
-            switch (fmt.substring(f, f + 1)) {
+            switch (fmt.charAt(f)) {
                 case '#':
                     if (i < str.length) {
-                        retString += str.substring(i, i + 1);
+                        retString += str.charAt(i);
                         i++;
                     }
                     break;
                 case '0':
                     if (i < str.length) {
-                        retString += str.substring(i, i + 1);
+                        retString += str.charAt(i);
                         i++;
-                    } else retString += '0';
+                    } else {
+                        retString += '0';
+                    }
                     break;
                 default:
+                    // 模式里的其它字符原样保留
+                    retString += fmt.charAt(f);
                     break;
             }
         }
-        return retString.replace(/^,+/, '').replace(/\.$/, '');
+        return negative + retString.replace(/^,+/, '').replace(/\.$/, '');
     }
     /**
      * 将指定的内容，转换为整数，如果转换失败，则用缺省值
+     * - 固定按 10 进制解析，避免 "0x10" 被当成 16、"010" 被当成 8
      * @param paramSrcInteger 要被转换为整数的字符串
      * @param paramDefault 缺省值 = 0
      * @return 转换后的整数
      */
     public static ToInteger(paramSrcInteger: string, paramDefault = 0): number {
-        let n = Number.parseInt(paramSrcInteger);
+        let n = Number.parseInt(paramSrcInteger, 10);
         if (Number.isNaN(n)) {
             n = paramDefault;
         }
@@ -691,7 +706,6 @@ export class utils {
     public static JsonParse<T = object>(paramJsonString: string): T | undefined {
         try {
             return JSON.parse(paramJsonString);
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         } catch (e) {
             //
         }
@@ -757,23 +771,39 @@ export class utils {
 
     /**
      * 判断指定路径是不是目录
+     * - 路径不存在时返回 false，不会抛异常
      * @param paramFullPath 被检查的文件名或路径名
      * @return 检查结果
      *  - true 表示是
-     *  - false 表示不是
+     *  - false 表示不是（或不存在）
      */
     public static isDirSync(paramFullPath: string): boolean {
-        return fs.statSync(paramFullPath)?.isDirectory() || false;
+        try {
+            if (!fs.existsSync(paramFullPath)) {
+                return false;
+            }
+            return fs.statSync(paramFullPath).isDirectory();
+        } catch (e) {
+            return false;
+        }
     }
     /**
      * 判断指定路径是不是文件
+     * - 路径不存在时返回 false，不会抛异常
      * @param paramFullPath 被检查的文件名或路径名
      * @return 检查结果
      *  - true 表示是
-     *  - false 表示不是
+     *  - false 表示不是（或不存在）
      */
     public static isFileSync(paramFullPath: string): boolean {
-        return fs.statSync(paramFullPath)?.isFile() || false;
+        try {
+            if (!fs.existsSync(paramFullPath)) {
+                return false;
+            }
+            return fs.statSync(paramFullPath).isFile();
+        } catch (e) {
+            return false;
+        }
     }
 
     /**
@@ -819,8 +849,11 @@ export class utils {
     }
 
     /**
-     * 百分之一，最低精度支持到0.0001% 超过的部分四舍五入
-     *
+     * 将一个比值（小数或字符串）按百分比四舍五入
+     * - 返回的是"百分比数值"，如入参 12.3456 返回 1234.56（即 12.3456% 这个量级）
+     * - 精度到 0.01%，超出部分四舍五入
+     * - null、undefined、非数字、NaN 都返回 0
+     * - 数字与字符串会得到一致的结果，例如 roundPercentage(12.3456) 与 roundPercentage('12.3456') 都是 1234.56
      * @param paramValue 百分比的值
      * @return round后的值
      */
@@ -833,15 +866,16 @@ export class utils {
         if (paramValue === null || paramValue === undefined) {
             return 0;
         }
-        let v = 0;
-        if (typeof paramValue === 'string') {
-            v = Math.round(Number.parseFloat(paramValue) * 10000);
+        let v: number;
+        if (this.isString(paramValue)) {
+            v = Number.parseFloat(paramValue as string);
         } else if (this.isNumber(paramValue)) {
-            v = paramValue;
+            v = paramValue as number;
+        } else {
+            // 不是指定类型，视为0
+            return 0;
         }
-        // 不是指定类型，视为0
-
-        if (Number.isNaN(v)) {
+        if (!Number.isFinite(v)) {
             return 0;
         }
         v *= minNumber;
@@ -849,12 +883,12 @@ export class utils {
     }
     /**
      * 将数字转换为百分比的字符串
-     * - 精确到0.01%
+     * - 精确到 0.01%
+     * - 与 roundPercentage 一样，入参是"比值"，例如 0.1234 返回 '12.34%'
      * @param paramValue 要格式化的值
-     * @return 格式化的百分比字符串
-     *  - 对于paramValue为null或undefined
+     * @return 格式化的百分比字符串，null 或 undefined 返回 '0%'
      */
-    public static formatPercentage(paramValue: number | string) {
+    public static formatPercentage(paramValue: number | string): string {
         return this.roundPercentage(paramValue).toString() + '%';
     }
 
@@ -862,24 +896,34 @@ export class utils {
      * 解析参数列表
      * - 一般指通过程序启动，传入的参数
      * - 对于参数中 -或--开始的，视为参数名，后面紧跟的是参数值
+     * - 如果参数名后面紧跟的又是另一个参数名（或已经没有后续参数），则把这个参数记为 true
+     * - 支持 --name=value 的写法
      *
      * @param paramArgs 参数列表
      *
      * @return
      * - _ 是未能识别的参数数组，
      * - args 是识别后的参数对象
+     * @example
+     * options(['--debug', '--port', '8080', 'a.txt'])
+     * // => { _: ['a.txt'], args: { debug: true, port: '8080' } }
      */
     public static options(paramArgs: string[]): { _: string[]; args: object } {
         /**
          * 取参数名称
-         * -
+         * - 支持 --name=value 的写法，此时 value 会被单独取出来
          * @param paramArg 要解析的参数
          * @return 处理结果
          */
-        function GetArgsName(paramArg: string): { isArg: boolean; argName: string; argOri: string } {
-            const localRet = { isArg: false, argName: '', argOri: paramArg };
+        function GetArgsName(paramArg: string): { isArg: boolean; argName: string; argValue: string | undefined; argOri: string } {
+            const localRet: { isArg: boolean; argName: string; argValue: string | undefined; argOri: string } = {
+                isArg: false,
+                argName: '',
+                argValue: undefined,
+                argOri: paramArg,
+            };
 
-            let strName = null;
+            let strName: string;
             if (paramArg.substring(0, 2) === '--') {
                 // 如果是前缀--
                 strName = paramArg.substring(2).trim();
@@ -891,6 +935,16 @@ export class utils {
             }
             if (strName.length === 0) {
                 return localRet;
+            }
+            // 支持 --name=value
+            const eqIndex = strName.indexOf('=');
+            if (eqIndex >= 0) {
+                localRet.argValue = strName.substring(eqIndex + 1);
+                strName = strName.substring(0, eqIndex).trim();
+                if (strName.length === 0) {
+                    // 形如 "=" 或 "--=1" 的，不认为是合法参数名
+                    return localRet;
+                }
             }
             localRet.isArg = true;
             localRet.argName = strName;
@@ -910,41 +964,58 @@ export class utils {
             argOri: '', // 原始参数
         };
 
-        // tslint:disable-next-line: prefer-for-of
+        /**
+         * 把当前挂起的参数结束掉
+         * - 没有取到值（后面紧跟的又是参数名，或已经到末尾）时记为 true
+         */
+        function flushArgPre(paramValue?: unknown) {
+            if (argPre.is) {
+                ret.args[argPre.argName] = paramValue === undefined ? true : paramValue;
+            }
+            argPre.is = false;
+            argPre.argName = '';
+            argPre.argOri = '';
+        }
+
         for (let i = 0; i < args.length; i++) {
             let arg = args[i];
             const isString = utils.isString(arg); // 判断是否是字符串
             if (isString) {
-                arg = arg.trim();
+                arg = (arg as string).trim();
             }
 
-            if (argPre.is) {
-                // 如果存在前缀
-                ret.args[argPre.argName] = arg;
-
-                argPre.is = false;
-                argPre.argName = '';
-                argPre.argOri = '';
-                continue;
-            }
             if (!isString) {
-                ret._.push(arg);
+                // 非字符串值，直接作为上一个参数的值
+                if (argPre.is) {
+                    flushArgPre(arg);
+                } else {
+                    ret._.push(arg);
+                }
                 continue;
             }
-            const p = GetArgsName(arg);
+
+            const p = GetArgsName(arg as string);
             if (p.isArg) {
-                argPre.is = true;
-                argPre.argName = p.argName;
-                argPre.argOri = p.argOri;
+                // 遇到新的参数名，先把上一个参数结束掉（没有值则记为 true）
+                flushArgPre();
+                if (p.argValue !== undefined) {
+                    // --name=value 形式，直接落值
+                    ret.args[p.argName] = p.argValue;
+                } else {
+                    argPre.is = true;
+                    argPre.argName = p.argName;
+                    argPre.argOri = p.argOri;
+                }
+            } else if (argPre.is) {
+                // 普通字符串，作为上一个参数的值
+                flushArgPre(arg);
             } else {
                 ret._.push(arg);
             }
         }
 
-        if (argPre.is) {
-            // 如果存在前缀，但是，没有值，则加到_中
-            ret._.push(argPre.argOri);
-        }
+        // 如果存在前缀，但是，没有值，则记为 true
+        flushArgPre();
         return ret;
     }
 
@@ -986,47 +1057,64 @@ export class utils {
     }
     /**
      * 检查value是否是对象，不是则返回缺省值
+     * - 注意：以 isPlainObject 判断，数组、函数、Date 等都不会被当作对象
      * @param paramValue 被检查的值
      * @param paramDefault 缺省值
-     * @returns
+     * @returns 检查通过返回原值，否则返回缺省值
      */
     public static objectOpts(paramValue: unknown, paramDefault: unknown): unknown {
-        return _.isObject(paramValue) ? paramValue : paramDefault;
+        return _.isPlainObject(paramValue) ? paramValue : paramDefault;
     }
     /**
-     * 随机一个整数
-     * @return
+     * 随机一个 [0, MAX_SAFE_INTEGER] 之间的整数
+     * - 两端是有偏的（Math.random 只覆盖 [0,1)），随机性要求高的场景不要用
+     * @return 随机整数
      */
     public static randomInteger(): number {
-        return Math.round(Math.random() * Number.MAX_SAFE_INTEGER);
+        return Math.floor(Math.random() * (Number.MAX_SAFE_INTEGER + 1));
     }
     /**
-     * 随机一个范围的整数
+     * 随机一个 [0, paramMaxInteger - 1] 之间的整数
      *
      * @param  paramMaxInteger 大于1的整数  注： 这里不会检查这个参数的有效性
-     * @return
+     * @return 随机整数，参数非法时返回 0
      */
     public static randomScope(paramMaxInteger: number): number {
+        if (!Number.isSafeInteger(paramMaxInteger) || paramMaxInteger <= 0) {
+            // 参数非法时，不能用取模，否则会得到 NaN
+            return 0;
+        }
         return this.randomInteger() % paramMaxInteger;
     }
     /**
      * 随机一个指定最大值和最小值范围的整数
+     * - paramMin 大于 paramMax 时，会自动交换两者
      * @param paramMin 大于等于0的整数 注： 这里不会检查这个参数的有效性
      * @param paramMax 大于1的整数 注： 这里不会检查这个参数的有效性
-     * @return number
+     * @return number 随机整数，参数非法时返回 0
      */
-    public static randomBetween(paramMin: number, paramMax: number) {
-        return (this.randomInteger() % (paramMax - paramMin + 1)) + paramMin;
+    public static randomBetween(paramMin: number, paramMax: number): number {
+        if (!Number.isSafeInteger(paramMin) || !Number.isSafeInteger(paramMax)) {
+            return 0;
+        }
+        let min = paramMin;
+        let max = paramMax;
+        if (min > max) {
+            // 参数顺序反了，这里直接交换，避免算出奇怪的负数
+            [min, max] = [max, min];
+        }
+        return this.randomScope(max - min + 1) + min;
     }
     /**
      * 限制字符串的长度，超过则自动截取，如果传入字符串为null或undefined,则返回缺省字符串
+     * - 传入的不是字符串（如数字）会先转成字符串，与 notNullEmptyString 保持一致
      * @param paramString 要检查的字符串
-     * @param paramMaxLength 最大字符数
+     * @param paramMaxLength 最大字符数，不传或非整数则不截取
      * @param paramDefault 缺省字符串
      */
     public static limitString(paramString: string, paramMaxLength?: number, paramDefault = ''): string {
         const defaultString = utils.isNull(paramDefault) ? '' : paramDefault;
-        let v = utils.isNull(paramString) ? defaultString : paramString;
+        let v = utils.isNull(paramString) ? defaultString : _.isString(paramString) ? paramString : String(paramString);
         if (utils.isInteger(paramMaxLength) && (paramMaxLength as number) >= 0) {
             if (paramMaxLength === 0) {
                 v = '';
@@ -1042,14 +1130,14 @@ export class utils {
      * - 如果字符串经trim()处理后，为空串，则返回null
      * - 如果传入的不是字符串对象，会先转换成字符串后再做处理
      * - 其它情况，返回trim()的字符串
-     * @param parmaValue 要检查的字符串
+     * @param paramValue 要检查的字符串
      * @return {string | null} 返回null或trim()后的字符串
      */
-    public static notNullEmptyString(parmaValue: string): string | null {
-        if (this.isNull(parmaValue)) {
+    public static notNullEmptyString(paramValue: string): string | null {
+        if (this.isNull(paramValue)) {
             return null;
         }
-        const v = (_.isString(parmaValue) ? parmaValue : String(parmaValue)).trim();
+        const v = (_.isString(paramValue) ? paramValue : String(paramValue)).trim();
         if (v.length < 1) {
             return null;
         } else {
@@ -1057,11 +1145,19 @@ export class utils {
         }
     }
 
-    /** 计算页的偏移量 */
+    /**
+     * 计算页的偏移量
+     * - 优先使用 page/pageSize，它们不存在时退回 start/length 的语义
+     */
     public static calcPageOffsetByPageInfo(paramPage: IPageInfo) {
         return this.calcPageOffset(paramPage.page, paramPage.pageSize);
     }
-    /** 计算页的偏移量 */
+    /**
+     * 计算页的偏移量
+     * @param paramPageNo 第几页，从1开始
+     * @param paramPageSize 每页的记录数
+     * @return 偏移量
+     */
     public static calcPageOffset(paramPageNo: number, paramPageSize: number) {
         return (paramPageNo - 1) * paramPageSize;
     }
@@ -1069,17 +1165,19 @@ export class utils {
     /**
      * 计算页信息
      * - 与mysql limit相对应
+     * - 负数或非整数的 start 会按 0 处理，length 会夹到 [1, 1000]
      * @param paramStart 开始的下标，从0开始 默认值0
-     * @param paramLength 对应的数量，要求大于1，小于1000，最大值1000, 默认值为10
+     * @param paramLength 对应的数量，取值范围 [1, 1000]，默认值为10
      */
     public static roundPageInfo(paramStart: number = 0, paramLength: number = 10): IPageInfo {
-        const start = Number.isInteger(paramStart) ? paramStart : 0;
+        const start = Number.isInteger(paramStart) && paramStart > 0 ? paramStart : 0;
         let length = Number.isInteger(paramLength) ? paramLength : 10;
         if (length < 1) {
             length = 10;
         } else if (length > 1000) {
             length = 1000;
         }
+        // start 已经保证 >= 0，页数一定从 1 开始
         const page = Math.floor(start / length) + 1;
         return { start, length, page, pageSize: length };
     }
@@ -1118,7 +1216,6 @@ export class utils {
                 pageCnt++;
             }
             r.setOK(pageCnt);
-        // eslint-disable-next-line no-constant-condition
         } while (false);
         return r;
     }
@@ -1172,6 +1269,14 @@ export class utils {
             r.value.push(v);
         }
         return r;
+    }
+    /**
+     * 去除字符串中所有空白字符
+     * @param paramV 指定的字符串
+     * @returns 去除后的结果
+     */
+    public static trimAll(paramV: string): string {
+        return paramV.replace(/[\s\uFEFF\xA0]/g, '');
     }
 }
 

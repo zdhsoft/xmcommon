@@ -42,7 +42,7 @@ export class bitUtils {
         return paramBitSite >= EnumBitConst.MIN_BIT_SITE && paramBitSite <= EnumBitConst.MAX_BIT_SITE;
     }
     /**
-     * 取指定标志位的标
+     * 取指定标志位的标志值
      * @param paramFlag 存放标志的31位整数
      * @param paramBitSite 对应的标志位，在[0,30]之间
      * @return 返回0或1
@@ -65,10 +65,10 @@ export class bitUtils {
      * 设置标志位的值
      * @param paramFlag 存放标志的31位整数
      * @param paramBitSite 对应的标志位，在[0,30]之间
-     * @param paramValue 要设置的值，只能是0或1
+     * @param paramValue 要设置的值，只能是0或1；其它值会被当作0处理（即清零该位）
      * @return 修改标志的新值
      */
-    public static SetFlag(paramFlag: number, paramBitSite: number, paramValue: number) {
+    public static SetFlag(paramFlag: number, paramBitSite: number, paramValue: number): number {
         if (!Number.isSafeInteger(paramFlag)) {
             return paramFlag;
         }

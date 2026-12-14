@@ -23,10 +23,10 @@ export class error_utils {
      * 是否为true
      *
      * @static
-     * @param paramErr: number 要判断的错误码
+     * @param paramErr 要判断的错误码
      * @return 判断结果 err===ERR_TRUE表示是true, 否则表示是false
      */
-    public static isTrue(paramErr: number) {
+    public static isTrue(paramErr: number): boolean {
         return error_common.ERR_TRUE === paramErr;
     }
     /**
@@ -34,8 +34,9 @@ export class error_utils {
      *
      * @static
      * @param paramErr 要判断的错误码
+     * @return 判断结果 err===ERR_FALSE表示是true, 否则表示是false
      */
-    public static isFalse(paramErr: number) {
+    public static isFalse(paramErr: number): boolean {
         return error_common.ERR_FALSE === paramErr;
     }
     /**
@@ -43,19 +44,19 @@ export class error_utils {
      *
      * @static
      * @param paramErr 要判断的错误码
-     * @return判断结果 true表示不是OK, false表示是OK
+     * @return 判断结果 true表示不是OK, false表示是OK
      */
-    public static isNotOK(paramErr: number) {
+    public static isNotOK(paramErr: number): boolean {
         return error_common.ERR_OK !== paramErr;
     }
     /**
-     * 是否不是ERR_FAIL
+     * 是否为 ERR_FAIL
      *
      * @static
      * @param paramErr 要判断的错误码
-     * @return 判断结果 true表示是error_code.ERR_FAIL, false表示不是error_code.ERR_FAIL
+     * @return 判断结果 true表示是ERR_FAIL, false表示不是ERR_FAIL
      */
-    public static isFail(paramErr: number) {
+    public static isFail(paramErr: number): boolean {
         return error_common.ERR_FAIL === paramErr;
     }
 }

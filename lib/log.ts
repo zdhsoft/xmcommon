@@ -7,49 +7,52 @@ const workdir = process.cwd();
 /**
  * 取文件名的短名称
  * 用于缩短日志文件名前缀的函数
- * @param  paramFileName 文件名
+ * - 会去掉当前工作目录前缀与扩展名
+ * @param  paramFileName 文件名或路径
  * @return 去除当前路径的文件短名
  */
 function shortpath(paramFileName: string): string {
     let ff = paramFileName.replace(workdir, '');
     const ext = path.extname(ff);
-    let pp = path.dirname(ff);
+    const pp = path.dirname(ff);
     const basename = path.basename(ff, ext);
 
-    let spltchar = '/';
-    if (pp.indexOf('\\') >= 0) {
-        spltchar = '\\';
-    }
-
     if (pp === '\\' || pp === '/' || pp === '.') {
-        pp = '';
-    }
-
-    if (pp.length > 0) {
-        ff = path.dirname(ff) + spltchar + basename;
-    } else {
         ff = basename;
+    } else {
+        ff = path.join(pp, basename);
     }
 
-    const sss = ff.charAt(0);
-    if (sss === '\\' || sss === '/') {
-        ff = ff.slice(1);
-    }
-
-    return `${ff}`;
+    // 去掉最前面的分隔符
+    return ff.replace(/^[/\\]+/, '');
 }
 /**
  * 生成日志前缀
- * @param paramFilename 当前的文件名
+ * - 如果传入的是一个文件路径（含 / 或 \），会自动缩短（去掉工作目录与扩展名）
+ * - 如果传入的是一个普通 tag（如 'my.tag'），会原样保留，不会被当成扩展名截断
+ * @param paramFilename 当前的文件名或 tag
  * @param args 其它前缀
  * @return 返回结果
  */
 export function logPrefix(paramFilename: string, ...args: unknown[]): unknown[] {
     if (paramFilename === null || paramFilename === undefined) {
         return [...args];
-    } else {
-        return [shortpath(paramFilename), ...args];
     }
+    return [normalizeTag(paramFilename), ...args];
+}
+
+/**
+ * 把"文件名或tag"规整成日志用的名称
+ * - 含路径分隔符的，按文件路径处理，走 shortpath
+ * - 不含路径分隔符的，原样返回（避免 'my.tag' 被 path.extname 吃掉 '.tag'）
+ * @param paramName 文件名或 tag
+ * @return 规整后的名称
+ */
+function normalizeTag(paramName: string): string {
+    if (/[/\\]/.test(paramName)) {
+        return shortpath(paramName);
+    }
+    return paramName;
 }
 
 export interface ILog {
@@ -62,6 +65,8 @@ export interface ILog {
     error(...paramLog: unknown[]): void;
     warn(...paramLog: unknown[]): void;
     msg(...paramLog: unknown[]): void;
+    /** 致命错误日志 */
+    fatal(...paramLog: unknown[]): void;
 }
 
 /**
@@ -115,7 +120,7 @@ export class LogConsole implements ILog {
     }
     public fatal(...paramLog: unknown[]) {
         // tslint:disable-next-line: no-console
-        console.log(this.buildLog(this.name, 'FATEL', ...paramLog));
+        console.log(this.buildLog(this.name, 'FATAL', ...paramLog));
     }
     public msg(...paramLog: unknown[]) {
         // tslint:disable-next-line: no-console
@@ -171,7 +176,7 @@ const logManager = new LogManager();
 export type TGetLoggerFun = (paramTag: string) => ILog;
 /**
  * 取日志管理实例
- * @returns
+ * @returns 日志管理器
  */
 export function GetLogManager() {
     return logManager;
@@ -179,15 +184,15 @@ export function GetLogManager() {
 /**
  * 取指定tag的log
  * 如果没有这个tag的日志，则创建一个
- * @param paramTag 取指定tag的log
+ * @param paramTag 取指定tag的log，传入文件路径时会自动缩短
  * @return 返回log
  */
-let __getLogger: TGetLoggerFun = (paramTag: string): ILog => {
+let __getLogger = (paramTag: string): ILog => {
     const [prefix] = logPrefix(paramTag);
     return logManager.getLogger(prefix as string);
 };
 /**
- * 取指定tag的local log
+ * 取指定tag的local log（保留原始 tag，不做缩短处理）
  * 如果没有这个tag的日志，则创建一个
  * @param paramTag 取指定tag的log
  * @return 返回log
@@ -204,7 +209,7 @@ export function getLocalLogger(paramTag: string): ILog {
  * @param {function} paramGetLogger 新的getLogger函数实现，替换getLogger
  * @return {boolean} 设置结果
  */
-export function setGetLogger(paramGetLogger: (paramTag: string) => ILog) {
+export function setGetLogger(paramGetLogger: (paramTag: string) => ILog): boolean {
     if (utils.isFunction(paramGetLogger)) {
         __getLogger = paramGetLogger;
         return true;

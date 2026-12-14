@@ -2,7 +2,7 @@
 
 一个js 通用库, 将一些常用的函数之类的，移到这里方便使用
 
-- 使用typescript重写的1.0版正式发布。
+- 使用typescript重写，当前版本 2.0.0
 
 - github: https://github.com/zdhsoft/xmcommon
 - npm: https://www.npmjs.com/package/xmcommon
@@ -19,24 +19,56 @@ npm install xmcommon
 
 - datetimeUtils 日期时间相关的处理工具函数
 - utils 一些常用的工具类函数
-- watchRequire 监控文化变化的函数
+- watchRequire 监控文件变化的函数
 - SimpleCode 一种换位加编码的类
 - getLogger 取日志对象的函数
 - setGetLogger 设置getLogger函数的函数，用于替换现有的getLogger函数
-- codeUtils 一些编码相关的函数，有md5，sha254，base64等函数
+- codeUtils 一些编码相关的函数，有md5，sha256，base64等函数
 - error_common, error_utils 通用错误信息和错误相关函数
 - common_ret 通用返回的类
 - bitUtils 二进制标志的工具类
 - CNYCurrency 中文货币类
-- list_sturct 包含了队列和堆栈的简单实现。
+- list_struct 包含了队列和堆栈的简单实现。
+- EnumUtils 枚举工具类
 
 # 版本变更说明
-# 1.1.0
+## 2.0.0
+- \* 修复 1.x 中发现的大量 bug
+- \* 修复 utils.formatNumber 小数点位置取错，负数输出乱码
+- \* 修复 utils.checkObjectProperty 用值的真假做判断，0 / '' / false 被误报为属性不存在
+- \* 修复 utils.options 解析 --k v 时吞掉参数，且不支持布尔开关
+- \* 修复 utils.isDirSync / isFileSync 路径不存在时抛 ENOENT
+- \* 修复 utils.GetStackInfo 返回自身所在帧
+- \* 修复 CNYCurrency 超出安全整数范围静默丢精度，运算失败不清错误标志
+- \* 修复 datetimeUtils 1970 年之前负时间戳截断方向错误，日期不校验真实存在（2023-02-30）
+- \* 修复 CommonReg 一组正则：dateTime、baseDate、baseRangeDate、url、integer、decimal、mobile_cn_*
+- \* 修复 log 日志级别拼写 FATEL 改为 FATAL，补 ILog.fatal 声明
+- \* 修复 common_ret.setOK() 没清空旧错误信息
+- \* 修复 watchRequire 相对路径未 require.resolve，paramWatchOnly 注释写反
+- \+ 新增 utils.isPlainObject 判断普通对象
+- \+ 新增 datetimeUtils.isSimpleDate、DateTimeStringToUTCEx
+- \* 旧名保留为兼容别名（标记 @deprecated）：isSampleDate、CommonReg.curreny、EnumSimpleCodeError.DATA_SIZE_TO_LOW
+- \* 本次没有删除 1.x 中标注 @deprecated 的接口，升级到 2.0.0 不需要改调用代码
+- \- 删除多余的 CommonJS 导出与注释掉的死代码
+- \* 工程配置调整：eslint 改为扁平配置 eslint.config.js，typescript 锁定 6.x，build 改为 lint && tsc
+- \* 新增 lib/regression.test.ts 作为防回归基线
+
+## 1.1.0
 - \+ 增加从公元元年到当前时间的天数的函数
+- \+ 增加isSampleDate（拼写有误，2.0.0 起更名 isSimpleDate，旧名保留为别名）与isBaseDate两个函数
+- \+ 增加一组常用正则表达式定义
+- \+ 增加一个isObjectLike方法（来源于lodash)
+- \+ 更新依赖库
+- \+ 开始增加jest库，用于编写测试用例
+- \+ 删除buffer相关的未完善的实现  可以使用xmbuffer这个库:https://www.npmjs.com/package/xmbuffer
+- \+ 对货币类和codeutils, list结构进行单元测试
+- \* 优化baseDate正则表达式
+- \+ 增加枚举工具类
+- \+ 增加excel表中，日期整数转日期的功能 isExcelDate
 ## 1.0.9
 - \* 升级单元测试的mocha的版本
 - \* 优化货币类，增加读取带千分位的金额
-- \* 增加typesript的重载函数
+- \* 增加typescript的重载函数
 - \+ utils增加getMapkeys,getMapValues,getMapKeyValues,getSetKeys等函数
 
 ## 1.0.8 2022-07-20
@@ -53,7 +85,7 @@ npm install xmcommon
 - 日志增加msg接口，用于专门写收发消息文件
 ## 1.0.3 2022-04-14
 - \* 将一些用不到的函数以及类标注为deprecated，还会保留，在2.0的时候会删除
-- \* 这里的utils,datetimeUtils,watchRequire,common_ret，CNYCurrency等已经常过了常时间的使用，暂无问题，可以放心使用了
+- \* 这里用到的utils,datetimeUtils,watchRequire,common_ret，CNYCurrency等已经经过了长时间的使用，暂无问题，可以放心使用了
 
 ## 0.9.21 2022-3-2
 - \+ utils增加calcPageOffsetByPageInfo，calcPageOffset，notNullEmptyString三个函数
@@ -93,7 +125,7 @@ npm install xmcommon
 ## 0.9.10 2021-11-15
 - \* 修复shortpath的bug
 ## 0.9.8 2021-11-15
-- \* 优化日志管理类，增加创建接口和设置猫缺省接口。
+- \* 优化日志管理类，增加创建接口和设置默认接口。
 ## 0.9.7 2021-11-12
 - \+ 日志增加log方法
 - \* 更新部分依赖包
@@ -106,7 +138,7 @@ npm install xmcommon
 - \* 更新readme.md
 
 ## 0.9.3 2021-09-28
-- \+ 增加一个XCommonRet替代common_ret，主要不是支持泛型
+- \+ 增加一个XCommonRet替代common_ret，主要是不支持泛型
 ## 0.9.2 2021-09-05
 - \+ 增加一个BufferWapper类
 
@@ -135,11 +167,11 @@ npm install xmcommon
 ## 0.1.3 2020-06-05
 - \+ 增加utils.randomInteger,随机整数
 - \+ 增加utils.randomScope,随机范围整数
-- \+ 增加utils.randomBetween,随机整数，批定开始和结束值
+- \+ 增加utils.randomBetween,随机整数，指定开始和结束值
 - \* 更新依赖包的版本
 
 ## 0.1.2 2019-07-20
-- \* 优化utils.formatPercentage生成成
+- \* 优化utils.formatPercentage生成
 - \+ 增加utils.roundPercentage，将百分比的值精度控制到 0.0001%
 
 ## 0.1.1 2019-07-14
@@ -232,16 +264,19 @@ console.log(JSON.stringify(k, null, 2));
 {
   "_": [
     "../tt",
-    "aaaaa",
-    "-aaaaa"
+    "aaaaa"
   ],
   "args": {
     "env": "aaaaa",
     "version": "1.0.0",
-    "flag": "true"
+    "flag": "true",
+    "aaaaa": true
   }
 }
 ```
+
+- 注意：`-aaaaa` 这种以 `-` 开头又没有值的参数，会按布尔参数记为 `true`；
+  如果需要保留原始写法，请自行从 `process.argv` 里取。
 
 ## 0.0.12 2019-02-18
 - \+ 修改readme.md说明
