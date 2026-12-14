@@ -5,7 +5,7 @@ const PadRadix = 10;
 /**
  * 将整数生成字符串，不足2位补0
  * 仅在这个模块中使用，不对外使用
- * - 这个函数用js原生的函数替换了
+ * - 这个函数用js原生的 padStart 实现
  * @param n 要转换的整数
  * @return 转换后的字符串
  */
@@ -15,12 +15,40 @@ function pad2(n: number): string {
 /**
  * 将整数生成字符串，不足3位补0
  * 仅在这个模块中使用，不对外使用
- * - 这个函数用js原生的函数替换了
+ * - 这个函数用js原生的 padStart 实现
  * @param n 要转换的整数
  * @return 转换后的字符串
  */
-function pad3(n: number) {
+function pad3(n: number): string {
     return n.toString(PadRadix).padStart(3, '0');
+}
+
+/**
+ * 检查是不是字符串类型
+ * @param paramValue 被检查的值
+ * @return true 表示是字符串
+ */
+function isStringValue(paramValue: unknown): paramValue is string {
+    return typeof paramValue === 'string';
+}
+
+/**
+ * 检查年月日是不是一个真实存在的日期
+ * - 主要用于挡掉 2 月 30 日、4 月 31 日这类"格式正确但不存在"的日期
+ * @param paramYear 年
+ * @param paramMonth 月，1-12
+ * @param paramDay 日，1-31
+ * @return true 表示这个日期真实存在
+ */
+function isValidYmd(paramYear: number, paramMonth: number, paramDay: number): boolean {
+    if (!Number.isInteger(paramYear) || !Number.isInteger(paramMonth) || !Number.isInteger(paramDay)) {
+        return false;
+    }
+    if (paramMonth < 1 || paramMonth > 12 || paramDay < 1 || paramDay > 31) {
+        return false;
+    }
+    const d = new Date(paramYear, paramMonth - 1, paramDay);
+    return d.getFullYear() === paramYear && d.getMonth() === paramMonth - 1 && d.getDate() === paramDay;
 }
 
 let TimeZoneMinute = new Date().getTimezoneOffset(); // 时区，单位，分
@@ -231,11 +259,11 @@ export class datetimeUtils {
      *
      * @static
      * @param paramUTC 要转的日期对象
-     * @param millsFlag 是否带毫秒数
+     * @param paramMillisFlag 是否带毫秒数
      * @param paramDaySplit 日期分隔符
      * @param paramTimeSplit 时间分隔符
-     * @param paramMillisSplt 毫秒分隔符
-     * @param paramDatetimeSpli 日期和时间的分隔符
+     * @param paramMillisSplit 毫秒分隔符
+     * @param paramDatetimeSplit 日期和时间的分隔符
      * @return 转换后的字符串, 如果是无效时间戳，则返回null
      *
      * @memberOf datetimeUtils
@@ -245,22 +273,22 @@ export class datetimeUtils {
         paramMillisFlag = true,
         paramDaySplit = '-',
         paramTimeSplit = ':',
-        paramMillisSplt = '.',
+        paramMillisSplit = '.',
         paramDatetimeSplit = ' ',
     ): string | null {
         if (!this.isValidUTC(paramUTC)) {
             return null;
         }
-        return this.dateString(new Date(paramUTC), paramMillisFlag, paramDaySplit, paramTimeSplit, paramMillisSplt, paramDatetimeSplit);
+        return this.dateString(new Date(paramUTC), paramMillisFlag, paramDaySplit, paramTimeSplit, paramMillisSplit, paramDatetimeSplit);
     }
     /**
-     * 将指定日期的时间,转换为年月日-时分秒的字符串
+     * 将指定日期的本地时间,转换为年月日-时分秒的字符串
      * 格式为YYYY-MM-DD HH:mm:ss.ddd
      *
      * @static
-     * @param paramLocalTime 要转的日期对象
-     * @param millsFlag 是否带毫秒数
-     * @param paramDaysSplit 日期分隔符
+     * @param paramLocalTime 要转的本地时间戳
+     * @param paramMillisFlag 是否带毫秒数
+     * @param paramDaySplit 日期分隔符
      * @param paramTimeSplit 时间分隔符
      * @param paramMillisSplit 毫秒分隔符
      * @param paramDatetimeSplit 日期和时间的分隔符
@@ -271,26 +299,47 @@ export class datetimeUtils {
     public static dateStringByMillis(
         paramLocalTime: number,
         paramMillisFlag = true,
-        paramDaysSplit = '-',
+        paramDaySplit = '-',
         paramTimeSplit = ':',
         paramMillisSplit = '.',
         paramDatetimeSplit = ' ',
     ): string | null {
-        return this.dateStringByUTC(this.ToUTCTime(paramLocalTime), paramMillisFlag, paramDaysSplit, paramTimeSplit, paramMillisSplit, paramDatetimeSplit);
+        return this.dateStringByUTC(this.ToUTCTime(paramLocalTime), paramMillisFlag, paramDaySplit, paramTimeSplit, paramMillisSplit, paramDatetimeSplit);
     }
     /**
      * 将yyyy-mm-dd hh:mm:ss的时间日期字符串，转换为utc时间戳，单位毫秒数
+     * - 注意：返回 INVALID_UTC(0) 表示失败，而 0 同时也是合法的 1970-01-01T00:00:00.000Z
+     *   如果这个区别对你有影响，请用 DateTimeStringToUTCEx
      * @param paramDateTimeString 要解析的时间字符串
      * @return 返回结果， 0 表示失败，无效时间
      */
     public static DateTimeStringToUTC(paramDateTimeString: string): number {
-        const d = new Date(paramDateTimeString);
-        const r = d.getTime();
-        if (!this.isValidUTC(r)) {
-            return DatetimeConstant.INVALID_UTC;
-        } else {
-            return r;
+        const r = this.DateTimeStringToUTCEx(paramDateTimeString);
+        return r === null ? DatetimeConstant.INVALID_UTC : r;
+    }
+    /**
+     * 将yyyy-mm-dd hh:mm:ss的时间日期字符串，转换为utc时间戳，单位毫秒数
+     * - 与 DateTimeStringToUTC 的区别是：失败时返回 null，不会与合法的 0 混淆
+     * @param paramDateTimeString 要解析的时间字符串
+     * @return 解析成功返回时间戳（包含合法的 0），失败返回 null
+     */
+    public static DateTimeStringToUTCEx(paramDateTimeString: string): number | null {
+        if (!isStringValue(paramDateTimeString)) {
+            return null;
         }
+        const r = new Date(paramDateTimeString).getTime();
+        if (Number.isNaN(r)) {
+            return null;
+        }
+        // 注意：isValidUTC 会把 1970-01-01T00:00:00.000Z（时间戳正好是 0）判为无效，
+        // 这里单独放行，保证 Ex 版本能区分"解析失败"和"合法的 0"。
+        if (r === 0) {
+            return 0;
+        }
+        if (!this.isValidUTC(r)) {
+            return null;
+        }
+        return r;
     }
     /**
      * 将UTC时间转换为本地时间
@@ -310,12 +359,15 @@ export class datetimeUtils {
     }
     /**
      * 取当天0点时间的UTC时间
+     * - 以本地时间的 0 点为界
+     * - 1970 年以前的日期也能正确计算
      * @param paramUTC 当前的UTC时间，单位毫秒
-     * @return
+     * @return 当天本地 0 点对应的 UTC 时间戳
      */
     public static getTodayZeroTime(paramUTC: number): number {
         const localTime = this.ToLocalTime(paramUTC);
-        return this.ToUTCTime(localTime - (localTime % DatetimeConstant.MILLIS_PRE_DAY));
+        const zeroLocal = Math.floor(localTime / DatetimeConstant.MILLIS_PRE_DAY) * DatetimeConstant.MILLIS_PRE_DAY;
+        return this.ToUTCTime(zeroLocal);
     }
     /**
      * 判断是不是同一天
@@ -356,12 +408,15 @@ export class datetimeUtils {
 
     /**
      * 计算，1970到指定时间戳的本地天数
+     * - 以本地时间的 0 点为天与天的边界
+     * - 1970 年以前的时间也能正确计算（结果为负数）
      * @param paramUTC 指定日期的时间戳
      * @return 计算出来的本地天数
      */
     public static CalcLocalDaysByUTC(paramUTC: number): number {
         const localTime = this.ToLocalTime(paramUTC);
-        return (localTime - (localTime % DatetimeConstant.MILLIS_PRE_DAY)) / DatetimeConstant.MILLIS_PRE_DAY;
+        // 注意：不能用 % 取模后相减，因为 JS 的 % 结果符号跟随被除数，负数会被向上取整
+        return Math.floor(localTime / DatetimeConstant.MILLIS_PRE_DAY);
     }
     /**
      * 计算，公元元年到指定时间戳的本地天数
@@ -391,16 +446,24 @@ export class datetimeUtils {
         return this.CalcLocalDaysByUTCAtFirst(paramDate.getTime());
     }
     /**
-     * 使用正则表达式simpleDate检查日期格式
+     * 使用正则表达式 simpleDate 检查日期格式
+     * - 支持 YYYYMMDD
+     * - 同时会检查该日期是否真实存在（如 20220230 会返回 null）
      * @param paramValue YYYYMMDD格式的字符串
      * @returns
      *  - null 无效的格式
      *  - { year: string, month: string, day: string } 有效的则返加日期结构
      */
-    public static isSampleDate(paramValue: string) {
+    public static isSimpleDate(paramValue: string) {
+        if (!isStringValue(paramValue)) {
+            return null;
+        }
         const r = CommonReg.simpleDate.exec(paramValue);
         if (!r) {
-            return r;
+            return null;
+        }
+        if (!isValidYmd(+r[1], +r[2], +r[3])) {
+            return null;
         }
         return {
             year: r[1],
@@ -409,56 +472,73 @@ export class datetimeUtils {
         };
     }
     /**
-     * 使用正则表达式baseDate检查日期格式
+     * 使用正则表达式 simpleDate 检查日期格式（isSimpleDate 的旧名称）
+     * @deprecated 拼写有误，请改用 isSimpleDate
+     * @param paramValue YYYYMMDD格式的字符串
+     * @see isSimpleDate
+     */
+    public static isSampleDate(paramValue: string) {
+        return this.isSimpleDate(paramValue);
+    }
+    /**
+     * 使用正则表达式 baseDate 检查日期格式
      * - YYYY-MM-DD
      * - YYYY/MM/DD
      * - YYYY\MM\DD
      * - YYYY.MM.DD
      * - YYYY MM DD
      * - YYYY年MM月DD日
+     * - 前后两个分隔符必须一致，且会检查该日期是否真实存在（如 20220230 会返回 null）
      * @param paramValue YYYY-MM-DD YYYY/MM/DD YYYY\MM\DD YYYY.MM.DD YYYY MM DD等日期格式的字符串
      * @returns
-     *  - null 无效的格式
+     *  - null 无效的格式或日期不存在
      *  - { year: string, month: string, day: string } 有效的则返加日期结构
      */
     public static isBaseDate(paramValue: string) {
-        const r = CommonReg.baseDate.exec(paramValue);
-        if (!r) {
-            return r;
-        }
-        if (r[2] !== r[4]) {
+        if (!isStringValue(paramValue)) {
             return null;
         }
-
-        let year = +r[1];
-        if (year < 100) {
-            year += year >= 50 ? 1900 : 2000;
+        const r = CommonReg.baseDate.exec(paramValue);
+        if (!r) {
+            return null;
+        }
+        // 分组 3、4 是分隔符形式的月日；分组 5、6 是中文年月日形式的月日
+        const month = r[3] ?? r[5];
+        const day = r[4] ?? r[6];
+        if (!isValidYmd(+r[1], +month, +day)) {
+            return null;
         }
         return {
-            year: String(year),
-            month: r[3].padStart(2, '0'),
-            day: r[5].padStart(2, '0'),
+            year: r[1],
+            month: month.padStart(2, '0'),
+            day: day.padStart(2, '0'),
         };
     }
     /**
      * 将excel中提取日期类型获得的日期整数，转换为指定的日期
-     * @param paramValue excel中日期类型
+     * - excel 的日期序列号以 1900-01-00 为起点，本函数以 1970-01-01（序列号 25569）为基准换算
+     * @param paramExcelDate excel中日期类型（序列号）
      * @returns
-     *  - null 无效的格式
+     *  - null 无效的格式或超出支持范围
      *  - { year: string, month: string, day: string } 有效的则返加日期结构
      */
     public static isExcelDate(paramExcelDate: number) {
-        const intValue = Math.floor(paramExcelDate);
-        const maxExcelDays = 182623; // 2399-12-31
+        const maxExcelDays = 182623; // 2400-01-01
         const minExcelDays = 25569; // 1970-01-01
+        // 只要不是有限数（NaN、Infinity、-Infinity）就直接判无效
+        if (!Number.isFinite(paramExcelDate)) {
+            return null;
+        }
+        const intValue = Math.floor(paramExcelDate);
         if (intValue < minExcelDays || intValue > maxExcelDays) {
             // 如果超出指定范围
             return null;
         }
-        const timeStamp = Math.round(
-            (intValue - minExcelDays) * DatetimeConstant.MILLIS_PRE_DAY + datetimeUtils.getTimeZoneMillis(),
-        );
+        const timeStamp = Math.round((intValue - minExcelDays) * DatetimeConstant.MILLIS_PRE_DAY + datetimeUtils.getTimeZoneMillis());
         const d = new Date(timeStamp);
+        if (Number.isNaN(d.getTime())) {
+            return null;
+        }
         return {
             year: String(d.getFullYear()),
             month: String(d.getMonth() + 1).padStart(2, '0'),

@@ -1,14 +1,15 @@
 {
     "name": "xmcommon",
-    "version": "1.1.0",
+    "version": "2.0.0",
     "description": "一个基于javascript的常用功能扩展库!",
     "main": "./dist/index.js",
     "scripts": {
         "format": "prettier --write \"lib/**/*.ts\"",
         "lint": "eslint \"lib/**/*.ts\"",
-        "build": "npm run lint & tsc",
-        "compile": "npm run lint & tsc",
-        "test": "jest"
+        "build": "npm run lint && tsc",
+        "compile": "npm run lint && tsc",
+        "test": "jest",
+        "test:legacy": "mocha test/*.js"
     },
     "repository": {
         "type": "git",
@@ -35,34 +36,32 @@
         }
     ],
     "dependencies": {
-        "lodash": "^4.17.21"
+        "lodash": "^4.18.1"
     },
     "bugs": {
         "url": "https://github.com/zdhsoft/xmcommon/issues"
     },
     "homepage": "https://github.com/zdhsoft/xmcommon#readme",
     "devDependencies": {
-        "@babel/core": "^7.20.5",
-        "@babel/preset-env": "^7.20.2",
-        "@babel/preset-typescript": "^7.18.6",
-        "@types/jest": "^29.2.4",
-        "@types/lodash": "^4.14.191",
-        "@types/mocha": "^10.0.1",
-        "@types/node": "^8.10.66",
-        "@typescript-eslint/eslint-plugin": "^5.45.0",
-        "@typescript-eslint/parser": "^5.45.0",
-        "babel-jest": "^29.3.1",
-        "chai": "^4.3.7",
-        "eslint": "^8.29.0",
-        "eslint-config-google": "^0.14.0",
-        "jest": "^29.3.1",
-        "mocha": "^10.1.0",
-        "prettier": "^2.8.0",
-        "prettier-eslint": "^15.0.1",
-        "ts-jest": "^29.0.3"
+        "@babel/core": "^8.1.7",
+        "@babel/preset-env": "^8.1.5",
+        "@babel/preset-typescript": "^8.1.5",
+        "@eslint/js": "^10.0.1",
+        "@types/jest": "^30.0.0",
+        "@types/lodash": "^4.17.28",
+        "@types/mocha": "^10.0.10",
+        "@types/node": "^26.6.12",
+        "babel-jest": "^30.5.2",
+        "eslint": "^10.17.0",
+        "globals": "^17.15.0",
+        "jest": "^30.5.2",
+        "mocha": "^12.0.3",
+        "prettier": "^3.10.3",
+        "typescript": "^6.0.3",
+        "typescript-eslint": "^8.75.0"
     },
     "engines": {
-        "node": ">=8.0.0",
-        "npm": ">=6.0.0"
+        "node": ">=12.0.0",
+        "npm": ">=8.0.0"
     }
 }

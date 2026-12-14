@@ -1,0 +1,14 @@
+# 本工程统一使用 CRLF 换行（与 .prettierrc 的 "endOfLine": "crlf" 保持一致）
+#
+# 重要：这里刻意不使用 `text` 或 `eol=crlf`，因为它们会让 git 在仓库里改存 LF，
+#      从而把现有所有 CRLF 文件都标记成"已修改"（整文件级别的 diff 噪音）。
+# 用 `-text` 明确告诉 git：不做任何行尾转换，原样存取。
+# 这样既能锁死 CRLF，又不会产生无意义的 diff。
+* -text
+
+# 图片等二进制（同样不做转换）
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary

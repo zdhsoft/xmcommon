@@ -55,7 +55,7 @@ export class common_ret implements ICommonRetData<unknown> {
      * @param paramErr 错误码 @see error_common定义
      * @param paramMsg 错误信息
      * @param paramData 数据
-     * @param paramMsgPre 错误信息前缀 相当于执于了一次addErrorPre
+     * @param paramMsgPre 错误信息前缀 相当于执行了一次addErrorPre
      * @return 返回当前this
      */
     public setError(paramErr: number, paramMsg: string = '', paramData: unknown = null, paramMsgPre: string | null = null): common_ret {
@@ -82,7 +82,7 @@ export class common_ret implements ICommonRetData<unknown> {
 
     /**
      * 设置错误信息
-     * @param paramMsg 设备错误信息
+     * @param paramMsg 设置的错误信息
      * @param paramMsgPre=null 错误信息前缀
      */
     public setErrorMsg(paramMsg: string = '', paramMsgPre: string | null = null): void {
@@ -168,11 +168,13 @@ export class common_ret implements ICommonRetData<unknown> {
     }
     /**
      * 设为OK
+     * - 会同时清空错误信息，避免出现 isOK 为 true 但 msg 还是旧错误的情况
      * @param data 携带的数据
      * @return 返回this
      */
     public setOK(data: unknown = null): common_ret {
         this.m_err = error_common.ERR_OK;
+        this.m_msg = '';
         this.m_data = data;
         return this;
     }
@@ -299,7 +301,7 @@ export class XCommonRet<T = unknown> implements ICommonRetData<T> {
      * @param paramErr 错误码 @see error_common定义
      * @param paramMsg 错误信息
      * @param paramData 数据
-     * @param paramMsgPre 错误信息前缀 相当于执于了一次addErrorPre
+     * @param paramMsgPre 错误信息前缀 相当于执行了一次addErrorPre
      * @return 返回当前this
      */
     public setError(paramErr: number, paramMsg: string = '', paramData: T | null = null, paramMsgPre: string | null = null): XCommonRet<T> {
@@ -326,7 +328,7 @@ export class XCommonRet<T = unknown> implements ICommonRetData<T> {
 
     /**
      * 设置错误信息
-     * @param paramMsg 设备错误信息
+     * @param paramMsg 设置的错误信息
      * @param paramMsgPre 错误信息前缀
      */
     public setErrorMsg(paramMsg: string = '', paramMsgPre: string | null = null): void {
@@ -367,6 +369,7 @@ export class XCommonRet<T = unknown> implements ICommonRetData<T> {
     }
     /**
      *
+     * 设置错误代码
      * @param paramError 置错误码
      */
     public setErrorCode(paramError: number = error_common.ERR_OK): void {
@@ -412,11 +415,13 @@ export class XCommonRet<T = unknown> implements ICommonRetData<T> {
     }
     /**
      * 设为OK
+     * - 会同时清空错误信息，避免出现 isOK 为 true 但 msg 还是旧错误的情况
      * @param data 携带的数据
      * @return 返回this
      */
     public setOK(data: T | null = null): XCommonRet<T> {
         this.m_err = error_common.ERR_OK;
+        this.m_msg = '';
         this.m_data = data;
         return this;
     }

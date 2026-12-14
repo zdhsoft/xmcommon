@@ -40,29 +40,36 @@ function __toNumber(paramValue: number | string) {
     } else {
         r.value = Number.parseFloat(paramValue as string);
     }
-    r.result = !Number.isNaN(r.value);
+    // NaN、Infinity 都不是有效数字
+    r.result = Number.isFinite(r.value);
     return r;
 }
 
 /**
  * 解析货币，只保留两位小数
- * 要求值的范围在[90071992547409.91,-90071992547409.91]，超过该值，则视为出错
+ * - 要求值的范围在 [-90071992547409.91, 90071992547409.91]，超过该值，则视为出错
  * @param {number|string} paramValue 传入的值，只支持字符串和数字
  * @return {{value: number, errFlag: boolean, errMsg: string}} 解析后的结果
  */
 function Parse(paramValue: number | string) {
     const r = { value: 0, errFlag: false, errMsg: '' };
-    if  (utils.isNumber(paramValue)){
+    if (utils.isNumber(paramValue)) {
+        // 注意：NaN、Infinity 也能通过 isNumber，必须单独挡掉
+        if (!Number.isFinite(paramValue as number)) {
+            r.errFlag = true;
+            r.errMsg = `${paramValue}不是有效的数字！`;
+            return r;
+        }
         if (paramValue > MAX_VALUE || paramValue < MIN_VALUE) {
             r.errFlag = true;
             r.errMsg = `${paramValue}超出有效范围[${MIN_VALUE},${MAX_VALUE}]`;
             return r;
         }
-        r.value = Math.round(paramValue * Precision);
+        r.value = Math.round((paramValue as number) * Precision);
     } else if (utils.isString(paramValue)) {
-        const p = paramValue.replace(/,/g, '');
+        const p = (paramValue as string).replace(/,/g, '');
         r.value = Number.parseFloat(p);
-        if (Number.isNaN(r.value)) {
+        if (!Number.isFinite(r.value)) {
             r.errFlag = true;
             r.errMsg = `${paramValue}不是有效的数字！`;
             return r;
@@ -95,8 +102,9 @@ export interface IChineseFormatOptions {
 /**
  * 货币类
  * 一个专门用于中文货币运算的的类，解决货币运算过程中问题
- * @maxvalue 90,0719,9254,7409.91
- * @minvalue -90,0719,9254,7409.91
+ * - 内部以"分"为单位用整数保存，避免浮点误差；超出 ±2^53 安全整数范围时会置错误标志
+ * - 最大可表示值：90071992547409.91
+ * - 最小可表示值：-90071992547409.91
  * @example
  * let m = [];
  * let c = new CNYCurrency(-12345);
@@ -118,12 +126,12 @@ export interface IChineseFormatOptions {
  *      console.log(mm.value, mm.intValue, mm.toString(), mm.format(true, true), mm.Chinese());
  * }
  *
- * //输出结果
+ * //输出结果（format 第二个参数为 true 时按中文 4 位一组分隔）
  * //-12345 -1234500 -12345.00 ￥-1,2345.00 负壹万贰仟叁佰肆拾伍元整
  * //97654 9765400 97654.00 ￥9,7654.00 玖万柒仟陆佰伍拾肆元整
  * //-12355 -1235500 -12355.00 ￥-1,2355.00 负壹万贰仟叁佰伍拾伍元整
  * //-1234500 -123450000 -1234500.00 ￥-123,4500.00 负壹佰贰拾叁万肆仟伍佰元整
- * //-123450 -12345000 -123450.00 ￥-12,3450.00 负拾贰万叁仟肆佰伍拾元整
+ * //-123450 -12345000 -123450.00 ￥-12,3450.00 负壹拾贰万叁仟肆佰伍拾元整
  * //-123.45 -12345 -123.45 ￥-123.45 负壹佰贰拾叁元肆角伍分
  * //13215236.49 1321523649 13215236.49 ￥1321,5236.49 壹仟叁佰贰拾壹万伍仟贰佰叁拾陆元肆角玖分
  */
@@ -172,14 +180,11 @@ export class CNYCurrency {
         }
         return this;
     }
-    /** 货币整数值，精确到分 */
+    /** 货币整数值，精确到分（即实际金额乘以100） */
     public get intValue(): number {
         return this.m_intValue;
     }
 
-    // set intValue(paramValue) {
-    //     this.m_IntValue = paramValue;
-    // }
     /** 是否有错 */
     public get isErr(): boolean {
         return this.m_errFlag;
@@ -195,51 +200,98 @@ export class CNYCurrency {
         this.m_intValue = 0;
     }
     /**
+     * 把计算得到的新整数值设置到当前对象
+     * - 会检查是否超出 Number 的安全整数范围，超出则置错误并保持原来的金额不变
+     * - 仅在 cnycurrency.ts 内部使用
+     * @param paramIntValue 新的整数值（单位为分）
+     * @return true 表示设置成功
+     */
+    private setIntValue(paramIntValue: number): boolean {
+        if (!Number.isSafeInteger(paramIntValue)) {
+            // 保留原来的 m_intValue，只打上错误标记，避免把已有金额静默清成 0
+            this.m_errFlag = true;
+            this.m_errMsg = '计算结果超出货币可表示的范围！';
+            return false;
+        }
+        this.m_intValue = paramIntValue;
+        this.m_errFlag = false;
+        this.m_errMsg = '';
+        return true;
+    }
+    /**
      * 加一个值
+     * - 任意一方有错时，返回的结果对象会带着错误信息（不会静默吞掉）
      * @param paramNumber 值
      * @return 返回计算后的Currency对象
      */
-    public add(paramNumber: number | string | CNYCurrency) {
+    public add(paramNumber: number | string | CNYCurrency): CNYCurrency {
         const r = new CNYCurrency(paramNumber);
-        if (!r.isErr && !this.isErr) {
-            r.m_intValue = this.m_intValue + r.m_intValue;
+        if (this.isErr) {
+            r.m_errFlag = true;
+            r.m_errMsg = this.m_errMsg;
+            return r;
         }
+        if (r.isErr) {
+            return r;
+        }
+        r.setIntValue(this.m_intValue + r.m_intValue);
         return r;
     }
     /**
      * 自加一个值
+     * - 任意一方有错时，当前对象保持原值并带上错误信息
      * @param paramNumber 值
      * @return 返回自己
      */
-    public selfAdd(paramNumber: number | string | CNYCurrency) {
+    public selfAdd(paramNumber: number | string | CNYCurrency): CNYCurrency {
         const r = new CNYCurrency(paramNumber);
-        if (!r.isErr && !this.isErr) {
-            this.m_intValue = this.m_intValue + r.m_intValue;
+        if (this.isErr) {
+            return this;
         }
+        if (r.isErr) {
+            this.m_errFlag = true;
+            this.m_errMsg = r.m_errMsg;
+            return this;
+        }
+        this.setIntValue(this.m_intValue + r.m_intValue);
         return this;
     }
     /**
      * 减一个值
+     * - 任意一方有错时，返回的结果对象会带着错误信息（不会静默吞掉）
      * @param paramNumber 值
      * @return 返回计算后的Currency对象
      */
-    public sub(paramNumber: number | string | CNYCurrency) {
+    public sub(paramNumber: number | string | CNYCurrency): CNYCurrency {
         const r = new CNYCurrency(paramNumber);
-        if (!r.isErr && !this.isErr) {
-            r.m_intValue = this.m_intValue - r.m_intValue;
+        if (this.isErr) {
+            r.m_errFlag = true;
+            r.m_errMsg = this.m_errMsg;
+            return r;
         }
+        if (r.isErr) {
+            return r;
+        }
+        r.setIntValue(this.m_intValue - r.m_intValue);
         return r;
     }
     /**
      * 自减一个值
+     * - 任意一方有错时，当前对象保持原值并带上错误信息
      * @param paramNumber 值
-     * @return 返回计算后的Currency对象
+     * @return 返回自己
      */
-    public selfSub(paramNumber: number | string | CNYCurrency) {
+    public selfSub(paramNumber: number | string | CNYCurrency): CNYCurrency {
         const r = new CNYCurrency(paramNumber);
-        if (!r.isErr && !this.isErr) {
-            this.m_intValue = this.m_intValue - r.m_intValue;
+        if (this.isErr) {
+            return this;
         }
+        if (r.isErr) {
+            this.m_errFlag = true;
+            this.m_errMsg = r.m_errMsg;
+            return this;
+        }
+        this.setIntValue(this.m_intValue - r.m_intValue);
         return this;
     }
     /**
@@ -247,8 +299,13 @@ export class CNYCurrency {
      * @param paramNumber 值
      * @return 返回计算后的Currency对象
      */
-    public mul(paramNumber: number | string) {
+    public mul(paramNumber: number | string): CNYCurrency {
         const r = new CNYCurrency();
+        if (this.isErr) {
+            r.m_errFlag = true;
+            r.m_errMsg = this.m_errMsg;
+            return r;
+        }
         const v = __toNumber(paramNumber);
         if (v.result) {
             r.assign(this.value * v.value);
@@ -265,7 +322,10 @@ export class CNYCurrency {
      *  - true 表示计算成功
      *  - false 表示计算失败
      */
-    public selfMul(paramNumber: number | string) {
+    public selfMul(paramNumber: number | string): boolean {
+        if (this.isErr) {
+            return false;
+        }
         const v = __toNumber(paramNumber);
         if (!v.result) {
             return false;
@@ -283,13 +343,18 @@ export class CNYCurrency {
      * @param paramNumber 值
      * @return 返回计算后的Currency对象
      */
-    public div(paramNumber: number | string) {
+    public div(paramNumber: number | string): CNYCurrency {
         const r = new CNYCurrency();
+        if (this.isErr) {
+            r.m_errFlag = true;
+            r.m_errMsg = this.m_errMsg;
+            return r;
+        }
         const v = __toNumber(paramNumber);
 
         if (v.result) {
             if (v.value === 0) {
-                r.m_errMsg = `${paramNumber} is zero!;`;
+                r.m_errMsg = `${paramNumber} is zero!`;
                 r.m_errFlag = true;
             } else {
                 r.assign(this.value / v.value);
@@ -307,7 +372,10 @@ export class CNYCurrency {
      *  - true 表示计算成功
      *  - false 表示计算失败
      */
-    public selfDiv(paramNumber: number | string) {
+    public selfDiv(paramNumber: number | string): boolean {
+        if (this.isErr) {
+            return false;
+        }
         const v = __toNumber(paramNumber);
         if (!v.result) {
             return false;
@@ -324,21 +392,19 @@ export class CNYCurrency {
         }
     }
     /**
-     * 货币的整数部分
+     * 货币的整数部分（元）
+     * - 向零取整，-123.45 得到 -123
      * @return 返回整数
      */
-    public get yuan() {
-        // return ~~this.value;
-        const n = this.m_intValue;
-        return (n - (n % Precision)) / Precision;
+    public get yuan(): number {
+        return Math.trunc(this.m_intValue / Precision);
     }
     /**
-     * 货币的小数部分，单位为分
+     * 货币的小数部分，单位为分（取绝对值）
+     * @return 0-99 的整数
      */
-    public get cent() {
-        let c = this.m_intValue % Precision;
-        if (c < 0) c = -c;
-        return c;
+    public get cent(): number {
+        return Math.abs(this.m_intValue % Precision);
     }
     /**
      * 生成字符串
@@ -350,19 +416,20 @@ export class CNYCurrency {
     /**
      * 生成中文大写数字
      * - 引用来源：https://www.jb51.net/article/89661.htm
-     * - 增加在元后，角为0的情况增加0，如0.01为零元零角
-     * - 选项prefix:表示自定义人民币前缀，没有默认为“人民币”
-     * - 选项negative:表示自定义负数前缀，没有默认为“负”
-     * - 选项zheng：表示自定义整后缀，没有默认为“整”，有些情况可能需要“正”, 使用的时候请注意选项
-     * @param paramOpts 如果是负数时，前面的前缀
-     * @return 中文大写结果
+     * - 金额为0时输出"人民币零元整"
+     * - 只有分（不足1角）时输出"人民币壹分"这种简写，不会输出"零元零角"
+     * - 选项prefix:表示自定义人民币前缀，没有默认为"人民币"
+     * - 选项negative:表示自定义负数前缀，没有默认为"负"
+     * - 选项zheng：表示自定义整后缀，没有默认为"整"，有些情况可能需要"正", 使用的时候请注意选项
+     * @param paramOpts 格式化选项
+     * @return 中文大写结果，例如 人民币壹佰贰拾叁元肆角伍分
      */
-    public Chinese(paramOpts: IChineseFormatOptions = {}) {
+    public Chinese(paramOpts: IChineseFormatOptions = {}): string {
         let stPrefix = '人民币';
         let stNegative = '负';
         let stZheng = '整';
 
-        if (utils.isObject(paramOpts)) {
+        if (utils.isPlainObject(paramOpts)) {
             // 人民币前缀
             if (utils.isString(paramOpts.prefix)) {
                 stPrefix = paramOpts.prefix as string;
@@ -376,7 +443,6 @@ export class CNYCurrency {
                 stZheng = paramOpts.zheng as string;
             }
         }
-        // paramPrefix = '人民币', paramNegative = '负') {
 
         // 输出的中文金额字符串
         let chineseStr = '';
@@ -384,7 +450,7 @@ export class CNYCurrency {
         let negative = '';
         const intValue = this.intValue;
         if (intValue < 0) {
-            negative = stNegative; // '负';
+            negative = stNegative;
         }
 
         let yuan = this.yuan; // 元
@@ -395,21 +461,15 @@ export class CNYCurrency {
         const integerNum = yuan.toString();
         // 金额小数部分
         const decimalNum = cent.toString().padStart(2, '0');
-        // if(cent === 0) {
-        //     decimalNum = '';
-        // }
 
         if (this.intValue === 0) {
             // 如果金额为0
-            chineseStr = [stPrefix, cnNums[0], cnIntLast, stZheng].join('');
-            return chineseStr;
+            return stPrefix + cnNums[0] + cnIntLast + stZheng;
         }
 
         if (yuan === 0 && cent < 10) {
-            // 如果只存在分的情况 就是零元零角几分
-            // chineseStr = [paramPrefix, negative, cnNums[0], cnIntLast, cnNums[0], cnDecUnits[0],cnNums[cent],cnDecUnits[1]].join('');
-            chineseStr = [stPrefix, negative, cnNums[cent], cnDecUnits[1]].join('');
-            return chineseStr;
+            // 如果只存在分的情况，直接输出"X分"，不输出"零元零角"
+            return [stPrefix, negative, cnNums[cent], cnDecUnits[1]].join('');
         }
         // 获取整型部分转换
         if (yuan > 0) {
@@ -428,15 +488,13 @@ export class CNYCurrency {
                     }
                     // 归零
                     zeroCount = 0;
-                    chineseStr += cnNums[parseInt(n)] + cnIntRadice[m];
+                    chineseStr += cnNums[parseInt(n, 10)] + cnIntRadice[m];
                 }
                 if (m === 0 && zeroCount < 4) {
                     chineseStr += cnIntUnits[q];
                 }
             }
             chineseStr += cnIntLast;
-        } else if (yuan === 0 && cent > 0) {
-            // chineseStr = cnNums[0] + cnIntLast;
         }
 
         // 小数部分
@@ -454,19 +512,21 @@ export class CNYCurrency {
             }
         }
         if (cent % 10 === 0) {
-            // 当分为0的时候，有整
+            // 分的个位为 0（即正好整角），补一个"整"
             chineseStr += stZheng;
         }
         return stPrefix + negative + chineseStr;
     }
     /**
      * 格式化输出
+     * - 小数部分固定保留两位
+     * - 出错的对象（isErr 为 true）会输出为 0.00，请先检查 isErr
      * @param paramUseSymbol 是否带有"￥"符号
-     * @param paramCNYsplit 是否以中文四数字一组
-     * @param paramHasSplit 是否存在千分位分隔符
+     * @param paramCNYsplit 是否以中文四位一组（1,2345.00），为 false 时按三位一组（12,345.00）
+     * @param paramHasSplit 是否输出千分位分隔符
      * @return 生成后的字符串
      */
-    public format(paramUseSymbol = false, paramCNYsplit = false, paramHasSplit = true) {
+    public format(paramUseSymbol = false, paramCNYsplit = false, paramHasSplit = true): string {
         const value = Math.abs(this.value);
         const values = value.toFixed(2).split('.');
 
@@ -488,12 +548,14 @@ export class CNYCurrency {
         if (paramUseSymbol) {
             strSymbol = '￥';
         }
-        return [strSymbol, negative, yuan, '.', cent].join(''); // `${strSymbol}${negative}${yuan}.${cent}`;
+        return strSymbol + negative + yuan + '.' + cent;
     }
 
-    public toJSON() {
+    /**
+     * 重载 toJSON，让 JSON.stringify 输出的是数值而不是对象
+     * @return 当前货币的数值
+     */
+    public toJSON(): number {
         return this.value;
     }
 }
-
-exports.CNYCurrency = CNYCurrency;

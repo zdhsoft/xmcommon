@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /** 枚举的相关功能函数 */
 export class EnumUtils {
     /**
@@ -7,7 +6,7 @@ export class EnumUtils {
      * @returns 枚举的key列表
      */
     public static getEnumKeys(paramEnum: object) {
-        return Object.keys(paramEnum).filter((paramK) => isNaN(Number(paramK)));
+        return Object.keys(paramEnum).filter(paramK => isNaN(Number(paramK)));
     }
 
     /**
@@ -17,7 +16,7 @@ export class EnumUtils {
      */
     public static getEnumValues<T = any>(paramEnum: object) {
         const keys = this.getEnumKeys(paramEnum);
-        return keys.map((paramK) => (paramEnum as any)[paramK]) as T[];
+        return keys.map(paramK => (paramEnum as any)[paramK]) as T[];
     }
     /**
      * 判断指定的值，是不是枚举中的值
@@ -39,8 +38,8 @@ export class EnumUtils {
      * @param paramKey 被检查的key
      * @param paramEnum 指定的枚举
      * @returns
-     *  - true 表示是枚举的值
-     *  - false 表示不是枚举的值
+     *  - true 表示是枚举的key
+     *  - false 表示不是枚举的key
      */
     public static keyInEnum(paramKey: string, paramEnum: object) {
         if (paramKey === null || paramKey === undefined) {

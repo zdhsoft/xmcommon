@@ -1,12 +1,12 @@
 /**
- * 因为md5，sha1,base64的方法用的比较多，所以这里将这些实现直接实现工具函数，简化使用
+ * 因为md5，sha256，base64的方法用的比较多，所以这里将这些实现直接实现工具函数，简化使用
  */
 import crypto from 'crypto';
 import { utils } from './utils';
 /** crypto的算法枚举 */
 enum EnumCryptoAlgorithm {
     sha256 = 'sha256',
-    md5    = 'md5',
+    md5 = 'md5',
 }
 
 /** 编码类型 */
@@ -43,10 +43,10 @@ export class codeUtils {
     /**
      * 将字符串编码后base64还原成字符串
      * @param paramBase64Value 编码后的base64字符串
-     * @param encoding 字符串编码，主要有utf-8等
+     * @param encoding 字符串编码，主要有 utf8 等，默认为 utf8
      * @return 返回解码后的字符串
      */
-    public static StringBase64Decode(paramBase64Value: string, encoding?: BufferEncoding): string {
+    public static StringBase64Decode(paramBase64Value: string, encoding: BufferEncoding = EncodingUTF8 as BufferEncoding): string {
         return Buffer.from(paramBase64Value, EncodingBase64).toString(encoding);
     }
     /**
@@ -65,9 +65,9 @@ export class codeUtils {
      * 生成字符串的sha256编码，注意这个不是hmac的，纯sha256编码
      * @param paramText 要生成sha256的字符串
      * @param paramEncode 指定输出的编码类型 hex or base64
-     * @return 小写十六进制或BASE64的sha256字符串，如果指定的编码无效，则返回null
+     * @return 小写十六进制或BASE64的sha256字符串
      */
-    public static SHA256FromString(paramText: string, paramEncode: HexBase64Encoding = EncodingHex) {
+    public static SHA256FromString(paramText: string, paramEncode: HexBase64Encoding = EncodingHex): string {
         const hash = crypto.createHash(EnumCryptoAlgorithm.sha256);
         return hash.update(paramText).digest(paramEncode);
     }
@@ -88,7 +88,7 @@ export class codeUtils {
      * @param paramEncode 生成md5后的编码 hex表示是小写16进制字符串 base64表示的base64编码的字符串
      * @return 生成的md5
      */
-    public static MD5FromStringList(paramStringList: string [], paramEncode: HexBase64Encoding = EncodingHex) {
+    public static MD5FromStringList(paramStringList: string[], paramEncode: HexBase64Encoding = EncodingHex) {
         const hash = crypto.createHash(EnumCryptoAlgorithm.md5);
         for (const s of paramStringList) {
             hash.update(s, EncodingUTF8);
@@ -97,7 +97,7 @@ export class codeUtils {
     }
     /**
      * 生成数据数组的MD5
-     * @param paramDataList 要生成md5的字符串数组
+     * @param paramDataList 要生成md5的 Buffer 数组
      * @param paramEncode 生成md5后的编码 hex表示是小写16进制字符串 base64表示的base64编码的字符串
      * @return 生成的md5
      */
@@ -119,9 +119,13 @@ export class codeUtils {
     }
     /**
      * 根据变参，将变参数连接起来后，生成md5
-     * @param  paramOptions encode表示编码方式，可以是是hex或base64，默认为hex,
-     * capital:表示是否是大小，默认是小写, split表示参数连接成符串时间隔字符串
+     * - 注意：第一个参数永远是选项对象。如果不需要选项，请传 {} 或不传（不传时第一个参数会被当成数据）
+     * @param  paramOptions 选项对象
+     * - encode 表示编码方式，可以是 hex 或 base64，默认为 hex
+     * - capital 表示是否大写，默认是小写（仅 encode 为 hex 时有效）
+     * - split 表示参数连接成字符串时的间隔字符串，默认为空串
      * @param  paramArgs 可变参数
+     * @return 生成的md5字符串
      * @example
      * let options = {
      *  encode:'hex',  //不存在，则默认为hex
@@ -129,8 +133,9 @@ export class codeUtils {
      *  split:''       //不存在，则默认为''
      * };
      * console.log(codeUtils.MD5FromArgs(options, 1,2,3,4,"test"));
+     * // 等价于 md5('1234test')
      */
-    public static MD5FromArgs(paramOptions: IMD5Options, ...paramArgs: unknown[]) {
+    public static MD5FromArgs(paramOptions: IMD5Options, ...paramArgs: unknown[]): string {
         let encode = EncodingHex;
         let capital = false;
         let split = '';

@@ -152,6 +152,8 @@ module.exports = {
   // Adds a location field to test results
   // testLocationInResults: false,
 
+  testPathIgnorePatterns: ["/node_modules/", "<rootDir>/dist/"],
+
   // The glob patterns Jest uses to detect test files
   // testMatch: [
   //   "**/__tests__/**/*.[jt]s?(x)",
