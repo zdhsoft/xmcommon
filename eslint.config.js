@@ -49,9 +49,9 @@ module.exports = [
             semi: ['error', 'always'],
             'max-len': ['error', { code: 160 }],
 
-            // 以下是本工程刻意关闭的规则
-            // 注意：规则名必须带 @typescript-eslint/ 前缀，否则不生效
-            '@typescript-eslint/no-explicit-any': 'off',
+            // 禁止显式 any：优先用 unknown / 具体类型 / Record<string, unknown>
+            // 若确实需要（例如实现泛型转发），必须在该行写 eslint-disable-next-line 并说明原因
+            '@typescript-eslint/no-explicit-any': 'error',
             'no-unused-vars': 'off',
             '@typescript-eslint/no-unused-vars': 'off',
         },

@@ -14,9 +14,9 @@ export class EnumUtils {
      * @param paramEnum 指定的枚举
      * @returns 枚举的value列表
      */
-    public static getEnumValues<T = any>(paramEnum: object) {
+    public static getEnumValues<T = unknown>(paramEnum: object): T[] {
         const keys = this.getEnumKeys(paramEnum);
-        return keys.map(paramK => (paramEnum as any)[paramK]) as T[];
+        return keys.map(paramK => (paramEnum as Record<string, unknown>)[paramK]) as T[];
     }
     /**
      * 判断指定的值，是不是枚举中的值
@@ -26,7 +26,7 @@ export class EnumUtils {
      *  - true 表示是枚举的值
      *  - false 表示不是枚举的值
      */
-    public static valueInEnum<T = any>(paramValue: T, paramEnum: object) {
+    public static valueInEnum<T = unknown>(paramValue: T, paramEnum: object) {
         if (paramValue === null || paramValue === undefined) {
             return false;
         }
@@ -49,3 +49,4 @@ export class EnumUtils {
         return keys.includes(paramKey);
     }
 }
+

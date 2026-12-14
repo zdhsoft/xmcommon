@@ -23,7 +23,7 @@ describe('CNYCurrency 测试', () => {
         tt.selfAdd(3281107.13);
         m.push(tt);
 
-        const valueList: any[] = [];
+        const valueList: [number, number, string, string, string][] = [];
         (valueList.push([-12345, -1234500, '-12345.00', '￥-1,2345.00', '负壹万贰仟叁佰肆拾伍元整']),
             valueList.push([97654, 9765400, '97654.00', '￥9,7654.00', '玖万柒仟陆佰伍拾肆元整']),
             valueList.push([976540, 97654000, '976540.00', '￥97,6540.00', '玖拾柒万陆仟伍佰肆拾元整']),

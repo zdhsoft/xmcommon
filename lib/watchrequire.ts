@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 // 回调关系映射表
-const callbackmap: any = {};
+const callbackmap: Record<string, ((paramData: unknown) => void)[]> = {};
 
 /** 文件未变时刷新的间隔，单位毫秒 */
 const WATCH_INTERVAL = 500;

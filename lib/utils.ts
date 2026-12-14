@@ -141,7 +141,7 @@ export class utils {
      */
     public static dataAssign(paramDest: unknown, paramSrc: object): void {
         for (const k in paramSrc) {
-            (paramDest as any)[k] = (paramSrc as any)[k];
+            (paramDest as Record<string, unknown>)[k] = (paramSrc as Record<string, unknown>)[k];
         }
     }
 
@@ -176,16 +176,16 @@ export class utils {
             return ret;
         }
 
-        for (const k in paramDestObject as any) {
-            const kk = (paramSimpleObject as any)[k];
+        for (const k in paramDestObject as Record<string, unknown>) {
+            const kk = (paramSimpleObject as Record<string, unknown>)[k];
             if (kk === undefined) {
                 ret.extra.push(k);
             }
         }
 
-        for (const k in paramSimpleObject as any) {
-            const v = (paramSimpleObject as any)[k];
-            const kk = (paramDestObject as any)[k];
+        for (const k in paramSimpleObject as Record<string, unknown>) {
+            const v = (paramSimpleObject as Record<string, unknown>)[k];
+            const kk = (paramDestObject as Record<string, unknown>)[k];
             // 只要参考对象里定义了这个属性（哪怕是 0、''、false），目标对象就必须也有
             if (v !== undefined && kk === undefined) {
                 ret.lack.push(k);
@@ -343,7 +343,7 @@ export class utils {
      * @param paramV 被检查的值
      * @return true 表示为空
      */
-    public static isEmpty(paramV: any): boolean {
+    public static isEmpty(paramV: unknown): boolean {
         if (this.isTrueEmpty(paramV)) {
             return true;
         } else if (this.isRegExp(paramV)) {
@@ -370,7 +370,7 @@ export class utils {
             // 函数是有"能力"的，不能当成空
             return false;
         } else if (this.isObjectLike(paramV)) {
-            return Object.keys(paramV).length === 0;
+            return Object.keys(paramV as object).length === 0;
         } else if (this.isNaN(paramV)) {
             return true;
         }
@@ -390,7 +390,7 @@ export class utils {
         return new Promise(resolve => {
             paramFunc(
                 (...result: unknown[]) => {
-                    resolve(result as any as T);
+                    resolve(result as unknown as T);
                 },
                 ...args,
             );
@@ -411,7 +411,7 @@ export class utils {
     public static async WaitFunctionEx<T = unknown[]>(paramFunc: Function, ...args: unknown[]): Promise<T> {
         return new Promise(resolve => {
             paramFunc(...args, (...result: unknown[]) => {
-                resolve(result as any as T);
+                resolve(result as unknown as T);
             });
         });
     }
@@ -428,9 +428,10 @@ export class utils {
      */
     public static async WaitClassFunction<T = unknown[]>(paramObject: unknown, paramFunctionName: string, ...args: unknown[]): Promise<T> {
         return new Promise(resolve => {
-            (paramObject as any)[paramFunctionName](
+            const target = paramObject as Record<string, (...paramArgs: unknown[]) => void>;
+            target[paramFunctionName](
                 (...result: unknown[]) => {
-                    resolve(result as any as T);
+                    resolve(result as unknown as T);
                 },
                 ...args,
             );
@@ -449,8 +450,9 @@ export class utils {
      */
     public static async WaitClassFunctionEx<T = unknown[]>(paramObject: unknown, paramFunctionName: string, ...args: unknown[]): Promise<T> {
         return new Promise(resolve => {
-            (paramObject as any)[paramFunctionName](...args, (...result: unknown[]) => {
-                resolve(result as any as T);
+            const target = paramObject as Record<string, (...paramArgs: unknown[]) => void>;
+            target[paramFunctionName](...args, (...result: unknown[]) => {
+                resolve(result as unknown as T);
             });
         });
     }
@@ -564,8 +566,8 @@ export class utils {
      */
     public static keyValues(paramObject: unknown): { keys: string[]; values: unknown[] } {
         return {
-            keys: Object.keys(paramObject as any),
-            values: Object.values(paramObject as any),
+            keys: Object.keys(paramObject as Record<string, unknown>),
+            values: Object.values(paramObject as Record<string, unknown>),
         };
     }
 
@@ -907,7 +909,7 @@ export class utils {
      * options(['--debug', '--port', '8080', 'a.txt'])
      * // => { _: ['a.txt'], args: { debug: true, port: '8080' } }
      */
-    public static options(paramArgs: string[]): { _: string[]; args: object } {
+    public static options(paramArgs: string[]): { _: string[]; args: Record<string, unknown> } {
         /**
          * 取参数名称
          * - 支持 --name=value 的写法，此时 value 会被单独取出来
@@ -950,7 +952,7 @@ export class utils {
             return localRet;
         }
 
-        const ret = { _: [] as string[], args: {} as any };
+        const ret = { _: [] as string[], args: {} as Record<string, unknown> };
 
         let args = paramArgs || [];
         if (!Array.isArray(args)) {

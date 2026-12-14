@@ -62,9 +62,10 @@ export enum YesOrNo {
 
 /**
  * 选项类型
+ * - 把 T 的所有属性都变成可选，且不允许 null / undefined
  */
 export declare type TOptions<T> = {
-    [P in keyof T]?: NonNullable<any>;
+    [P in keyof T]?: NonNullable<T[P]>;
 };
 
 /** 通用正则表达式 */
