@@ -36,6 +36,7 @@ npm install xmcommon
 ## 2.0.1
 - \* 内置模块导入统一加 `node:`
 - \* node的要求更新为 >= 22.18.0
+- \* 减少不必要的any类型声明，使用unknown类型代替any类型
 
 ## 2.0.0
 - \* 修复 1.x 中发现的大量 bug
