@@ -54,7 +54,6 @@ export class bitUtils {
         if (!this.isValidBitSite(paramBitSite)) {
             return 0;
         }
-        // tslint:disable-next-line: no-bitwise
         if ((paramFlag & BIT_VALUE[paramBitSite]) === 0) {
             return 0;
         } else {
@@ -79,10 +78,8 @@ export class bitUtils {
         let retFlag = paramFlag;
 
         if (paramValue === 1) {
-            // tslint:disable-next-line: no-bitwise
             retFlag = retFlag | BIT_VALUE[paramBitSite];
         } else {
-            // tslint:disable-next-line: no-bitwise
             retFlag = BIT_VALUE_EX[paramBitSite] & paramFlag;
         }
         return retFlag;

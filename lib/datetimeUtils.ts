@@ -69,7 +69,6 @@ function UpdateTimeZone() {
  *
  * @class datetimeUtils
  */
-// tslint:disable-next-line: class-name
 export class datetimeUtils {
     /**
      * 取当前UTC时间戳,毫秒数

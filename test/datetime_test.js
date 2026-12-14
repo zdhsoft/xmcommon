@@ -1,7 +1,7 @@
 /* eslint-disable no-undef */
 /* eslint-disable @typescript-eslint/no-var-requires */
 let { datetimeUtils } = require('../dist/index');
-let assert = require('assert').strict;
+let assert = require('node:assert').strict;
 describe('datetimeUtils', () => {
     // describe('bitUtils.getFlag', ()=> {
     //     let vv = [];

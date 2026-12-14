@@ -1,24 +1,14 @@
 {
     "compilerOptions": {
         /* Visit https://aka.ms/tsconfig.json to read more about this file */
-        "plugins": [
-            {
-                // https://github.com/zdhsoft/typescript-tslint-plugin  这块的帮助，请这个说明
-                "name": "typescript-tslint-plugin",
-                "alwaysShowRuleFailuresAsWarnings": false,
-                "ignoreDefinitionFiles": true,
-                // "configFile": "../tslint.json",
-                "suppressWhileTypeErrorsPresent": false,
-                "packageManager": "cnpm"
-            }
-        ],
+        /* 注意：plugins 里的 typescript-tslint-plugin 已移除，该包未安装且 tslint 已废弃，保留只会让 tsserver 报错 */
         "typeRoots": ["./node_modules/@types"],
         "types": [
             "node", "jest"
         ],
         /* Basic Options */
         // "incremental": true,                         /* Enable incremental compilation */
-        "target": "ES2017", /* Specify ECMAScript target version: 'ES3' (default), 'ES5', 'ES2015', 'ES2016', 'ES2017', 'ES2018', 'ES2019', 'ES2020', or 'ESNEXT'. */
+        "target": "ES2022", /* 与 engines 声明的 Node 22 对齐：Node 22 完整支持 ES2022 语法与 API */
         "module": "commonjs", /* Specify module code generation: 'none', 'commonjs', 'amd', 'system', 'umd', 'es2015', 'es2020', or 'ESNext'. */
         // "lib": [],                                   /* Specify library files to be included in the compilation. */
         // "allowJs": true,                             /* Allow javascript files to be compiled. */

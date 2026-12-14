@@ -34,7 +34,6 @@ export interface ICommonMsgHead {
  * 有isOK,isNotOK,isFail三个属性来简化返回结果.
  * @deprecated 请改用XCommonRet
  */
-// tslint:disable-next-line: class-name
 export class common_ret implements ICommonRetData<unknown> {
     private m_err: number = error_common.ERR_OK;
     private m_msg: string = '';
@@ -280,7 +279,6 @@ export class common_ret implements ICommonRetData<unknown> {
  * 要返回的数据可以通过data属性返回
  * 有isOK,isNotOK,isFail三个属性来简化返回结果.
  */
-// tslint:disable-next-line: class-name
 export class XCommonRet<T = unknown> implements ICommonRetData<T> {
     private m_err: number = error_common.ERR_OK;
     private m_msg: string = '';

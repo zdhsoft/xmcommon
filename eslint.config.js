@@ -1,5 +1,5 @@
-// ESLint 9+ / 10 的扁平配置（flat config）
-// - v10 已彻底移除对 .eslintrc.* 与 .eslintignore 的支持，必须使用本文件
+// ESLint 9 的扁平配置（flat config，ESLint 9 起为默认配置格式）
+// - v9 已弃用 .eslintrc.* 与 .eslintignore，v10 将彻底移除，因此统一使用本文件
 // - 对应关系：env -> languageOptions.globals，extends -> 展开成数组元素，ignorePatterns -> ignores
 const js = require('@eslint/js');
 const globals = require('globals');
@@ -23,19 +23,20 @@ module.exports = [
     {
         files: ['**/*.ts'],
         languageOptions: {
-            ecmaVersion: 2018,
+            // 与 tsconfig.json 的 target: ES2022 保持一致
+            ecmaVersion: 2022,
             sourceType: 'module',
             parserOptions: {
                 // 只需要语法解析，不需要类型信息（打开 project 会显著变慢）
-                ecmaVersion: 2018,
+                ecmaVersion: 2022,
                 sourceType: 'module',
             },
-            // 等价于旧配置里的 env: browser / es2021 / commonjs / node
+            // 等价于旧配置里的 env: browser / commonjs / node，加上 ES2022 全局对象
             globals: {
                 ...globals.browser,
                 ...globals.node,
                 ...globals.commonjs,
-                ...globals.es2021,
+                ...globals.es2022,
             },
         },
         rules: {

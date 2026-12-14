@@ -1,7 +1,7 @@
 /* eslint-disable no-undef */
 /* eslint-disable @typescript-eslint/no-var-requires */
 const { bitUtils, utils, EnumBitConst } = require('../dist/index');
-const assert = require('assert').strict;
+const assert = require('node:assert').strict;
 describe('bitUtils', () => {
     describe('bitUtils.getFlag', ()=> {
         let vv = [];

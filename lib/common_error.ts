@@ -7,7 +7,6 @@ import { error_common } from './constant';
  * - 这个是历史遗留的工具类，尽量不要使用
  *
  */
-// tslint:disable-next-line: class-name
 export class error_utils {
     /**
      * 是否为OK

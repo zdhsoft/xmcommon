@@ -1,6 +1,6 @@
 import _ from 'lodash';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { MemorySize, error_common } from './constant';
 import { XCommonRet } from './common_ret';
 
@@ -51,7 +51,6 @@ export interface IPageInfo {
  * 常用工具类
  * - 这里会提供一组类静态成员的方法
  */
-// tslint:disable-next-line: class-name
 export class utils {
     /**
      * 取当前utils的版本号

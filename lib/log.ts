@@ -1,5 +1,5 @@
-import path from 'path';
-import util from 'util';
+import path from 'node:path';
+import util from 'node:util';
 import { utils } from './utils';
 import { datetimeUtils } from './datetimeUtils';
 
@@ -95,35 +95,27 @@ export class LogConsole implements ILog {
     }
 
     public trace(...paramLog: unknown[]): void {
-        // tslint:disable-next-line: no-console
         console.log(this.buildLog(this.name, 'TRACE', ...paramLog));
     }
     public debug(...paramLog: unknown[]) {
-        // tslint:disable-next-line: no-console
         console.log(this.buildLog(this.name, 'DEBUG', ...paramLog));
     }
     public log(...paramLog: unknown[]) {
-        // tslint:disable-next-line: no-console
         console.log(this.buildLog(this.name, '  LOG', ...paramLog));
     }
     public info(...paramLog: unknown[]) {
-        // tslint:disable-next-line: no-console
         console.log(this.buildLog(this.name, ' INFO', ...paramLog));
     }
     public warn(...paramLog: unknown[]) {
-        // tslint:disable-next-line: no-console
         console.log(this.buildLog(this.name, ' WARN', ...paramLog));
     }
     public error(...paramLog: unknown[]) {
-        // tslint:disable-next-line: no-console
         console.log(this.buildLog(this.name, 'ERROR', ...paramLog));
     }
     public fatal(...paramLog: unknown[]) {
-        // tslint:disable-next-line: no-console
         console.log(this.buildLog(this.name, 'FATAL', ...paramLog));
     }
     public msg(...paramLog: unknown[]) {
-        // tslint:disable-next-line: no-console
         console.log(this.buildLog(this.name, '  MSG', ...paramLog));
     }
 }

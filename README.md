@@ -2,7 +2,8 @@
 
 一个js 通用库, 将一些常用的函数之类的，移到这里方便使用
 
-- 使用typescript重写，当前版本 2.0.0
+- 使用typescript重写，当前版本 2.0.1
+- 运行环境：Node.js >= 22.18.0（构建与测试工具链的要求）
 
 - github: https://github.com/zdhsoft/xmcommon
 - npm: https://www.npmjs.com/package/xmcommon
@@ -32,6 +33,10 @@ npm install xmcommon
 - EnumUtils 枚举工具类
 
 # 版本变更说明
+## 2.0.1
+- \* 内置模块导入统一加 `node:`
+- \* node的要求更新为 >= 22.18.0
+
 ## 2.0.0
 - \* 修复 1.x 中发现的大量 bug
 - \* 修复 utils.formatNumber 小数点位置取错，负数输出乱码

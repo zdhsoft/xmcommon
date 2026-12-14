@@ -1,7 +1,7 @@
 /**
  * 因为md5，sha256，base64的方法用的比较多，所以这里将这些实现直接实现工具函数，简化使用
  */
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import { utils } from './utils';
 /** crypto的算法枚举 */
 enum EnumCryptoAlgorithm {
@@ -30,7 +30,6 @@ export interface IMD5Options {
 /**
  * 一组编码函数
  */
-// tslint:disable-next-line: class-name
 export class codeUtils {
     /**
      * 对字符串进行Base64编码

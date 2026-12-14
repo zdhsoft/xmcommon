@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 
 const { utils } = require('../dist/index');
-const assert = require('assert').strict;
+const assert = require('node:assert').strict;
 describe('utils', () => {
     describe('utils.GetFileNameByStack', ()=> {
         it(`filename=${__filename}`, () => {
